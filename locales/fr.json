@@ -1868,6 +1868,7 @@
     "loadError": "Impossible de charger le coffre",
     "revealError": "Impossible de déverrouiller les secrets",
     "edit": "Modifier",
+    "openUrl": "Ouvrir l'URL",
     "delete": "Supprimer",
     "star": "Ajouter aux favoris",
     "unstar": "Retirer des favoris",

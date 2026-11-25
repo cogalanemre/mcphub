@@ -1,10 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronRight, Copy, Edit, Eye, EyeOff, Link2, Star, Trash2 } from 'lucide-react';
+import {
+  Check,
+  ChevronRight,
+  Copy,
+  Edit,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Link2,
+  Star,
+  Trash2,
+} from 'lucide-react';
 import type { VaultEntry, VaultSecrets } from '@/types';
 import { revealVaultSecrets } from '@/services/vaultService';
 import { copyText } from '@/utils/clipboard';
-import { rankVaultTags, vaultEndpoint } from '@/utils/vaultFilters';
+import { rankVaultTags, vaultBrowsableUrl, vaultEndpoint } from '@/utils/vaultFilters';
 import VaultAvatar from './VaultAvatar';
 import VaultTagChip from './VaultTagChip';
 
@@ -97,6 +108,7 @@ const VaultEntryCard: React.FC<VaultEntryCardProps> = ({
     };
   }, [revision, secrets, entry.id]);
   const endpoint = vaultEndpoint(entry);
+  const browsableUrl = vaultBrowsableUrl(entry.url);
   const counts = [
     entry.accounts.length > 0 && t('vault.accountCount', { count: entry.accounts.length }),
     entry.tokens.length > 0 && t('vault.tokenCount', { count: entry.tokens.length }),
@@ -210,6 +222,19 @@ const VaultEntryCard: React.FC<VaultEntryCardProps> = ({
           </span>
         )}
         <div className="flex items-center gap-1 flex-shrink-0">
+          {browsableUrl && (
+            <a
+              href={browsableUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hub-icon-btn sm"
+              onClick={(event) => event.stopPropagation()}
+              aria-label={t('vault.openUrl')}
+              title={t('vault.openUrl')}
+            >
+              <ExternalLink size={13} />
+            </a>
+          )}
           <button
             type="button"
             className="hub-icon-btn sm"

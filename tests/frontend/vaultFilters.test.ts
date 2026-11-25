@@ -5,6 +5,7 @@ import {
   parseVaultHeaderValue,
   rankVaultTags,
   sortVaultEntries,
+  vaultBrowsableUrl,
   vaultHeaderValue,
   vaultTagColor,
 } from '../../frontend/src/utils/vaultFilters';
@@ -96,5 +97,16 @@ describe('vaultFilters', () => {
       suffix: '',
     });
     expect(parseVaultHeaderValue('Bearer ghp_plain')).toBeNull();
+  });
+
+  it('only offers http and https URLs for opening in the browser', () => {
+    expect(vaultBrowsableUrl('https://grafana.example.com/d/1')).toBe(
+      'https://grafana.example.com/d/1',
+    );
+    expect(vaultBrowsableUrl('http://10.0.0.5:8080')).toBe('http://10.0.0.5:8080');
+    expect(vaultBrowsableUrl('postgres://db.internal:5432/app')).toBeNull();
+    expect(vaultBrowsableUrl('javascript://%0Aalert(1)')).toBeNull();
+    expect(vaultBrowsableUrl('not a url')).toBeNull();
+    expect(vaultBrowsableUrl(null)).toBeNull();
   });
 });

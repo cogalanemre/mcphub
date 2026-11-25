@@ -1870,6 +1870,7 @@
     "loadError": "Unable to load the vault",
     "revealError": "Unable to unlock the secrets",
     "edit": "Edit",
+    "openUrl": "Open URL",
     "delete": "Delete",
     "star": "Star",
     "unstar": "Unstar",

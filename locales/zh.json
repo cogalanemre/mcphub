@@ -1872,6 +1872,7 @@
     "loadError": "无法加载保险库",
     "revealError": "无法解锁机密信息",
     "edit": "编辑",
+    "openUrl": "打开 URL",
     "delete": "删除",
     "star": "加星标",
     "unstar": "取消星标",

@@ -1870,6 +1870,7 @@
     "loadError": "No se pudo cargar la bóveda",
     "revealError": "No se pudieron desbloquear los secretos",
     "edit": "Editar",
+    "openUrl": "Abrir URL",
     "delete": "Eliminar",
     "star": "Destacar",
     "unstar": "Quitar destacado",

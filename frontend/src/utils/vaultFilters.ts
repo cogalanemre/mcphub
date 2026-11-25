@@ -103,6 +103,16 @@ export const vaultHeaderValue = (headerName: string, entryId: string, tokenId: s
   return headerName.trim().toLowerCase() === 'authorization' ? `Bearer ${reference}` : reference;
 };
 
+export const vaultBrowsableUrl = (url: string | null | undefined): string | null => {
+  if (!url) return null;
+  try {
+    const { protocol } = new URL(url);
+    return protocol === 'http:' || protocol === 'https:' ? url : null;
+  } catch {
+    return null;
+  }
+};
+
 export const vaultEndpoint = (entry: Pick<VaultEntry, 'host' | 'port'>): string | null => {
   if (!entry.host) return entry.port ? `:${entry.port}` : null;
   return entry.port ? `${entry.host}:${entry.port}` : entry.host;
