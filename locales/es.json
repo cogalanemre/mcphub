@@ -1849,6 +1849,7 @@
     "linkPickerEmpty": "Aún no hay cuentas para vincular.",
     "linkedFrom": "de {{name}}",
     "linkMissing": "Entrada de origen no encontrada",
+    "openLinkedEntry": "Abrir {{name}}",
     "noTokenName": "(sin nombre)",
     "tokenValueRequired": "Introduce un valor para cada nuevo token bearer, clave de API o cadena de conexión.",
     "pickFromVault": "Elegir de la caja fuerte",

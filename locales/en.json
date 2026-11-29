@@ -1849,6 +1849,7 @@
     "linkPickerEmpty": "No account to link yet.",
     "linkedFrom": "from {{name}}",
     "linkMissing": "Source entry not found",
+    "openLinkedEntry": "Open {{name}}",
     "noTokenName": "(unnamed)",
     "tokenValueRequired": "Enter a value for each new bearer token, API key or connection string.",
     "pickFromVault": "Pick from vault",

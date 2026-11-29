@@ -90,6 +90,17 @@ const VaultPage: React.FC = () => {
     () => sortVaultEntries(filterVaultEntries(entries, { tags: selectedTags, search })),
     [entries, selectedTags, search],
   );
+  const [focus, setFocus] = useState<{ entryId: string; nonce: number } | null>(null);
+  const clearFocus = useCallback(() => setFocus(null), []);
+
+  const openEntry = (entryId: string) => {
+    if (!entries.some((entry) => entry.id === entryId)) return;
+    if (!visible.some((entry) => entry.id === entryId)) {
+      setSearch('');
+      setSelectedTags([]);
+    }
+    setFocus({ entryId, nonce: Date.now() });
+  };
 
   const handleSaved = (saved: VaultEntry) => {
     setEntries((current) => [...current.filter((entry) => entry.id !== saved.id), saved]);
@@ -252,6 +263,9 @@ const VaultPage: React.FC = () => {
               onToggleStar={handleToggleStar}
               tagRank={tagRank}
               revision={revision}
+              focusNonce={focus?.entryId === entry.id ? focus.nonce : undefined}
+              onOpenEntry={openEntry}
+              onFocused={clearFocus}
               onTagClick={(value) => {
                 const key = vaultTagKey(value);
                 if (!selectedTags.includes(key)) setSelectedTags([...selectedTags, key]);

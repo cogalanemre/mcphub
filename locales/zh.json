@@ -1851,6 +1851,7 @@
     "linkPickerEmpty": "暂无可关联的账号。",
     "linkedFrom": "来自 {{name}}",
     "linkMissing": "未找到来源条目",
+    "openLinkedEntry": "打开 {{name}}",
     "noTokenName": "（未命名）",
     "tokenValueRequired": "请为每个新的 Bearer 令牌、API 密钥或连接字符串填写值。",
     "pickFromVault": "从保险库选择",

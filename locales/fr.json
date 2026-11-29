@@ -1847,6 +1847,7 @@
     "linkPickerEmpty": "Aucun compte à lier pour l'instant.",
     "linkedFrom": "depuis {{name}}",
     "linkMissing": "Entrée source introuvable",
+    "openLinkedEntry": "Ouvrir {{name}}",
     "noTokenName": "(sans nom)",
     "tokenValueRequired": "Saisissez une valeur pour chaque nouveau jeton bearer, clé API ou chaîne de connexion.",
     "pickFromVault": "Choisir dans le coffre",

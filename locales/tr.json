@@ -1846,6 +1846,7 @@
     "linkPickerEmpty": "Bağlanabilecek hesap yok.",
     "linkedFrom": "{{name}} kaydından",
     "linkMissing": "Kaynak kayıt bulunamadı",
+    "openLinkedEntry": "{{name}} kaydını aç",
     "noTokenName": "(adsız)",
     "tokenValueRequired": "Yeni eklenen her bearer token, API key ve connection string için değer gir.",
     "pickFromVault": "Kasadan seç",

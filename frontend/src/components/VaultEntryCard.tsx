@@ -76,6 +76,9 @@ interface VaultEntryCardProps {
   onTagClick: (tag: string) => void;
   tagRank: ReadonlyMap<string, number>;
   revision: number;
+  focusNonce?: number;
+  onOpenEntry: (entryId: string) => void;
+  onFocused: () => void;
 }
 
 const VaultEntryCard: React.FC<VaultEntryCardProps> = ({
@@ -86,13 +89,32 @@ const VaultEntryCard: React.FC<VaultEntryCardProps> = ({
   onTagClick,
   tagRank,
   revision,
+  focusNonce,
+  onOpenEntry,
+  onFocused,
 }) => {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
+  const [highlighted, setHighlighted] = useState(false);
   const [secrets, setSecrets] = useState<VaultSecrets | null>(null);
   const [visible, setVisible] = useState<Record<string, boolean>>({});
   const [revealError, setRevealError] = useState<string | null>(null);
   const seenRevision = useRef(revision);
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (focusNonce === undefined) return;
+    setExpanded(true);
+    setHighlighted(true);
+    root.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    onFocused();
+  }, [focusNonce, onFocused]);
+
+  useEffect(() => {
+    if (!highlighted) return;
+    const timer = setTimeout(() => setHighlighted(false), 1600);
+    return () => clearTimeout(timer);
+  }, [highlighted]);
 
   useEffect(() => {
     if (seenRevision.current === revision) return;
@@ -165,7 +187,15 @@ const VaultEntryCard: React.FC<VaultEntryCardProps> = ({
   };
 
   return (
-    <div className="hub-card overflow-visible" style={{ marginBottom: 10 }}>
+    <div
+      ref={root}
+      className="hub-card overflow-visible"
+      style={{
+        marginBottom: 10,
+        boxShadow: highlighted ? '0 0 0 2px var(--hub-accent)' : undefined,
+        transition: 'box-shadow 0.3s',
+      }}
+    >
       <div
         className="flex items-center gap-3 cursor-pointer px-4 py-3 transition-colors hover:bg-[var(--hub-surface-hover)]"
         onClick={() => setExpanded((value) => !value)}
@@ -333,17 +363,27 @@ const VaultEntryCard: React.FC<VaultEntryCardProps> = ({
                   {t('vault.noUsername')}
                 </span>
               )}
-              {account.link && (
-                <span
-                  className="inline-flex items-center gap-1 text-[11px] truncate text-[var(--hub-ink-3)]"
-                  title={t('vault.linkedFrom', {
-                    name: account.link.entryName ?? t('vault.linkMissing'),
-                  })}
-                >
-                  <Link2 size={11} className="flex-shrink-0" />
-                  {account.link.entryName ?? t('vault.linkMissing')}
-                </span>
-              )}
+              {account.link &&
+                (account.link.entryName ? (
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 text-[11px] truncate text-[var(--hub-accent)] hover:underline"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      if (account.link) onOpenEntry(account.link.entryId);
+                    }}
+                    title={t('vault.openLinkedEntry', { name: account.link.entryName })}
+                    aria-label={t('vault.openLinkedEntry', { name: account.link.entryName })}
+                  >
+                    <Link2 size={11} className="flex-shrink-0" />
+                    {account.link.entryName}
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11px] truncate text-[var(--hub-ink-3)]">
+                    <Link2 size={11} className="flex-shrink-0" />
+                    {t('vault.linkMissing')}
+                  </span>
+                ))}
               <span className="text-[var(--hub-ink-3)]" aria-hidden="true">
                 ·
               </span>

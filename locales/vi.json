@@ -1849,6 +1849,7 @@
     "linkPickerEmpty": "Chưa có tài khoản để liên kết.",
     "linkedFrom": "từ {{name}}",
     "linkMissing": "Không tìm thấy mục nguồn",
+    "openLinkedEntry": "Mở {{name}}",
     "noTokenName": "(không tên)",
     "tokenValueRequired": "Nhập giá trị cho mỗi bearer token, khóa API hoặc chuỗi kết nối mới.",
     "pickFromVault": "Chọn từ kho",
