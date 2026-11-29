@@ -233,9 +233,14 @@ export interface VaultAccount {
   link?: VaultAccountLink & { entryName: string | null };
 }
 
+export type VaultTokenType = 'bearer' | 'apiKey' | 'connectionString';
+
+export type VaultCredentialType = 'password' | VaultTokenType;
+
 export interface VaultToken {
   id: string;
   name: string;
+  type: VaultTokenType;
 }
 
 export interface VaultEntry {
@@ -269,6 +274,7 @@ export interface VaultAccountInput {
 export interface VaultTokenInput {
   id?: string;
   name: string;
+  type: VaultTokenType;
   token?: string;
 }
 

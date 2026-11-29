@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:
 import { getServerDao, getVaultEntryDao } from '../dao/DaoFactory.js';
 import { credentialEncryptionKey } from './credentialBindingService.js';
 import { vaultEvents, type VaultTokensChanged } from './vaultEvents.js';
+import { VAULT_TOKEN_TYPES } from './vaultToolDefinitions.js';
 import {
   hasVaultReference,
   isWellFormedVaultValue,
@@ -21,6 +22,7 @@ import type {
   VaultSecrets,
   VaultToken,
   VaultTokenInput,
+  VaultTokenType,
 } from '../types/index.js';
 
 export class VaultError extends Error {}
@@ -46,9 +48,19 @@ const IMAGE_PATTERN = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0
 const URL_PATTERN = /^[a-z][a-z0-9+.-]*:\/\/\S+$/i;
 const HOST_PATTERN = /^[A-Za-z0-9._:[\]%-]+$/;
 const LEGACY_TOKEN_ID = 'bearer';
+const DEFAULT_TOKEN_TYPE: VaultTokenType = 'bearer';
 
-const storedTokens = (entry: StoredVaultEntry): VaultToken[] =>
-  entry.tokens ?? (entry.hasBearerToken ? [{ id: LEGACY_TOKEN_ID, name: '' }] : []);
+const storedTokens = (entry: StoredVaultEntry): Required<VaultToken>[] =>
+  (entry.tokens ?? (entry.hasBearerToken ? [{ id: LEGACY_TOKEN_ID, name: '' }] : [])).map(
+    ({ id, name, type }) => ({ id, name, type: type ?? DEFAULT_TOKEN_TYPE }),
+  );
+
+const normalizeTokenType = (value: unknown, fallback: VaultTokenType): VaultTokenType => {
+  if (value === undefined || value === null || value === '') return fallback;
+  if (!VAULT_TOKEN_TYPES.some((type) => type === value))
+    throw new VaultError(`token type must be one of ${VAULT_TOKEN_TYPES.join(', ')}`);
+  return value as VaultTokenType;
+};
 
 const optionalText = (value: unknown, field: string, max: number): string | null => {
   if (value === undefined || value === null) return null;
@@ -195,7 +207,7 @@ export const toVaultSummary = (
   port: entry.port ?? null,
   image: entry.image ?? null,
   accounts: entry.accounts.map((account) => summarizeAccount(account, sources)),
-  tokens: storedTokens(entry).map(({ id, name }) => ({ id, name })),
+  tokens: storedTokens(entry),
   starred: entry.starred === true,
   createdAt: entry.createdAt,
   updatedAt: entry.updatedAt,
@@ -278,13 +290,12 @@ const buildEntry = async (
   }
 
   const currentTokens = current ? storedTokens(current) : [];
-  const rawTokens =
-    body.tokens === undefined ? currentTokens.map(({ id, name }) => ({ id, name })) : body.tokens;
+  const rawTokens = body.tokens === undefined ? currentTokens : body.tokens;
   if (!Array.isArray(rawTokens)) throw new VaultError('tokens must be an array');
   if (rawTokens.length > VAULT_LIMITS.tokens)
-    throw new VaultError(`At most ${VAULT_LIMITS.tokens} bearer tokens are allowed`);
+    throw new VaultError(`At most ${VAULT_LIMITS.tokens} tokens are allowed`);
 
-  const knownTokens = new Set(currentTokens.map((token) => token.id));
+  const knownTokens = new Map(currentTokens.map((token) => [token.id, token]));
   const tokenValues: Record<string, string> = {};
   const tokens: VaultToken[] = [];
   const usedTokenIds = new Set<string>();
@@ -296,11 +307,12 @@ const buildEntry = async (
       typeof raw.id === 'string' && knownTokens.has(raw.id) && !usedTokenIds.has(raw.id);
     if (!tokenName && !value && !known) continue;
     const tokenId = known ? (raw.id as string) : randomUUID();
+    const type = normalizeTokenType(raw.type, knownTokens.get(tokenId)?.type ?? DEFAULT_TOKEN_TYPE);
     usedTokenIds.add(tokenId);
     const stored = value ?? previous.tokens[tokenId];
-    if (!stored) throw new VaultError('Each new bearer token needs a value');
+    if (!stored) throw new VaultError('Each new token needs a value');
     tokenValues[tokenId] = stored;
-    tokens.push({ id: tokenId, name: tokenName ?? '' });
+    tokens.push({ id: tokenId, name: tokenName ?? '', type });
   }
 
   const id = current?.id ?? randomUUID();
@@ -386,7 +398,7 @@ const assertUnused = async (owner: string, entryId: string, tokenIds?: ReadonlyS
   const servers = await findServersUsingVaultEntry(owner, entryId, tokenIds);
   if (servers.length)
     throw new VaultError(
-      `${tokenIds ? 'A removed bearer token' : 'This entry'} is used by these servers: ${servers.join(', ')}. Pick another vault token in those servers first`,
+      `${tokenIds ? 'A removed token' : 'This entry'} is used by these servers: ${servers.join(', ')}. Pick another vault token in those servers first`,
     );
 };
 

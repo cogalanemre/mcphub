@@ -1,6 +1,30 @@
-import type { VaultEntry } from '../types';
+import type { VaultCredentialType, VaultEntry, VaultTokenType } from '../types';
 
 export const VAULT_IMAGE_SIZE = 128;
+
+export const VAULT_CREDENTIAL_TYPES: readonly VaultCredentialType[] = [
+  'password',
+  'bearer',
+  'apiKey',
+  'connectionString',
+];
+
+export const VAULT_CREDENTIAL_TYPE_LABEL_KEYS: Record<VaultCredentialType, string> = {
+  password: 'vault.typePassword',
+  bearer: 'vault.typeBearer',
+  apiKey: 'vault.typeApiKey',
+  connectionString: 'vault.typeConnectionString',
+};
+
+export const VAULT_SECRET_PLACEHOLDER_KEYS: Record<VaultCredentialType, string> = {
+  password: 'vault.password',
+  bearer: 'vault.secretPlaceholderBearer',
+  apiKey: 'vault.secretPlaceholderApiKey',
+  connectionString: 'vault.secretPlaceholderConnectionString',
+};
+
+export const isVaultHeaderTokenType = (type: VaultTokenType): boolean =>
+  type === 'bearer' || type === 'apiKey';
 
 const FIXED_TAG_COLORS: Record<string, string> = {
   prod: 'var(--hub-err)',
@@ -72,6 +96,7 @@ export const filterVaultEntries = (
       entry.host,
       ...entry.tags,
       ...entry.accounts.map((account) => account.username),
+      ...(entry.tokens ?? []).map((token) => token.name),
     ].some((value) => typeof value === 'string' && value.toLowerCase().includes(query));
   });
 };
@@ -98,9 +123,16 @@ export const parseVaultHeaderValue = (
   };
 };
 
-export const vaultHeaderValue = (headerName: string, entryId: string, tokenId: string): string => {
+export const vaultHeaderValue = (
+  headerName: string,
+  entryId: string,
+  tokenId: string,
+  type: VaultTokenType = 'bearer',
+): string => {
   const reference = `{{vault:${entryId}/${tokenId}}}`;
-  return headerName.trim().toLowerCase() === 'authorization' ? `Bearer ${reference}` : reference;
+  return type === 'bearer' && headerName.trim().toLowerCase() === 'authorization'
+    ? `Bearer ${reference}`
+    : reference;
 };
 
 export const vaultBrowsableUrl = (url: string | null | undefined): string | null => {

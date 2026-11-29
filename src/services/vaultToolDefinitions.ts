@@ -1,11 +1,19 @@
+import type { VaultTokenType } from '../types/index.js';
+
 export const VAULT_TOOL_PREFIX = 'mcphub_vault_';
+
+export const VAULT_TOKEN_TYPES = [
+  'bearer',
+  'apiKey',
+  'connectionString',
+] as const satisfies readonly VaultTokenType[];
 
 export const VAULT_TOOL_DEFINITIONS = [
   {
     name: 'mcphub_vault_list',
     title: 'List vault credentials',
     description:
-      "List the caller's MCPHub vault entries: name, tags, URL, host, port, account usernames and bearer token names, starred entries first. Password and token values are never returned; hasPassword only reports whether a password is stored.",
+      "List the caller's MCPHub vault entries: name, tags, URL, host, port, account usernames and the name and type of each stored token (bearer token, API key or connection string), starred entries first. Password and token values are never returned; hasPassword only reports whether a password is stored.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -23,7 +31,7 @@ export const VAULT_TOOL_DEFINITIONS = [
     name: 'mcphub_vault_create',
     title: 'Store a credential in the vault',
     description:
-      "Create an entry in the caller's MCPHub vault. Passwords and the bearer token are encrypted at rest and no vault tool ever returns them.",
+      "Create an entry in the caller's MCPHub vault. Passwords and token values are encrypted at rest and no vault tool ever returns them.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -47,12 +55,18 @@ export const VAULT_TOOL_DEFINITIONS = [
         },
         tokens: {
           type: 'array',
-          description: 'Named bearer tokens to store encrypted.',
+          description:
+            'Named secrets to store encrypted: bearer tokens, API keys or connection strings.',
           items: {
             type: 'object',
             properties: {
               name: { type: 'string', description: 'Label, for example "CI deploy".' },
-              token: { type: 'string' },
+              type: {
+                type: 'string',
+                enum: VAULT_TOKEN_TYPES,
+                description: 'Kind of secret. Defaults to bearer.',
+              },
+              token: { type: 'string', description: 'The secret value.' },
             },
             required: ['token'],
             additionalProperties: false,

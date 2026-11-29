@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import type { VaultEntry } from '../../frontend/src/types';
 import {
   filterVaultEntries,
@@ -5,6 +7,9 @@ import {
   parseVaultHeaderValue,
   rankVaultTags,
   sortVaultEntries,
+  VAULT_CREDENTIAL_TYPE_LABEL_KEYS,
+  VAULT_CREDENTIAL_TYPES,
+  VAULT_SECRET_PLACEHOLDER_KEYS,
   vaultBrowsableUrl,
   vaultHeaderValue,
   vaultTagColor,
@@ -77,6 +82,35 @@ describe('vaultFilters', () => {
     expect(names(['prod'], 'cache')).toEqual(['Cache']);
   });
 
+  it('translates every credential type label and placeholder in every locale', () => {
+    const keys = VAULT_CREDENTIAL_TYPES.flatMap((type) => [
+      VAULT_CREDENTIAL_TYPE_LABEL_KEYS[type],
+      VAULT_SECRET_PLACEHOLDER_KEYS[type],
+    ]);
+    for (const locale of ['en', 'es', 'fr', 'tr', 'vi', 'zh']) {
+      const translations = JSON.parse(
+        fs.readFileSync(path.join(process.cwd(), 'locales', `${locale}.json`), 'utf8'),
+      );
+      for (const key of keys) {
+        const value = key.split('.').reduce((node, part) => node?.[part], translations);
+        expect([locale, key, typeof value]).toEqual([locale, key, 'string']);
+      }
+    }
+  });
+
+  it('finds entries by the name of a stored token', () => {
+    const withToken = {
+      ...entry('Payments'),
+      tokens: [{ id: 't1', name: 'Stripe live', type: 'apiKey' }],
+    } as VaultEntry;
+
+    expect(
+      filterVaultEntries([entry('Orders'), withToken], { tags: [], search: 'stripe' }).map(
+        (item) => item.name,
+      ),
+    ).toEqual(['Payments']);
+  });
+
   it('keeps the familiar environment colors and gives other tags a stable color', () => {
     expect(vaultTagColor('PROD')).toBe('var(--hub-err)');
     expect(vaultTagColor('dev')).toBe('var(--hub-ok)');
@@ -90,6 +124,9 @@ describe('vaultFilters', () => {
       'Bearer {{vault:entry-1/token-1}}',
     );
     expect(vaultHeaderValue('X-API-Key', 'entry-1', 'token-1')).toBe('{{vault:entry-1/token-1}}');
+    expect(vaultHeaderValue('Authorization', 'entry-1', 'token-1', 'apiKey')).toBe(
+      '{{vault:entry-1/token-1}}',
+    );
     expect(parseVaultHeaderValue('Bearer {{vault:entry-1/token-1}}')).toEqual({
       prefix: 'Bearer ',
       entryId: 'entry-1',

@@ -194,7 +194,7 @@ describe('vaultService', () => {
 
     const [entry] = await listVaultEntries('alice');
     const [legacy] = entry.tokens;
-    expect(entry.tokens).toEqual([{ id: expect.any(String), name: '' }]);
+    expect(entry.tokens).toEqual([{ id: expect.any(String), name: '', type: 'bearer' }]);
     expect(await revealVaultSecrets('alice', id)).toEqual({
       passwords: {},
       tokens: { [legacy.id]: 'legacy-secret' },
@@ -206,8 +206,43 @@ describe('vaultService', () => {
     });
     const [raw] = JSON.parse(fs.readFileSync(getVaultStorePath(), 'utf8'));
     expect(raw.hasBearerToken).toBeUndefined();
-    expect(raw.tokens).toEqual([{ id: legacy.id, name: 'Old token' }]);
+    expect(raw.tokens).toEqual([{ id: legacy.id, name: 'Old token', type: 'bearer' }]);
     expect((await revealVaultSecrets('alice', id)).tokens[legacy.id]).toBe('legacy-secret');
+  });
+
+  it('stores token types, defaults to bearer and keeps a type an update omits', async () => {
+    const created = await createVaultEntry('alice', {
+      name: 'Integrations',
+      tokens: [
+        { name: 'Grafana', token: 'grafana-secret' },
+        { name: 'Stripe', type: 'apiKey', token: 'stripe-secret' },
+        { name: 'Orders', type: 'connectionString', token: 'mongodb://app:pw@db:27017/orders' },
+      ],
+    });
+    expect(created.tokens.map(({ name, type }) => [name, type])).toEqual([
+      ['Grafana', 'bearer'],
+      ['Stripe', 'apiKey'],
+      ['Orders', 'connectionString'],
+    ]);
+    const [grafana, stripe, orders] = created.tokens;
+
+    const updated = await updateVaultEntry('alice', created.id, {
+      name: 'Integrations',
+      tokens: [
+        { id: grafana.id, name: 'Grafana', type: 'apiKey' },
+        { id: stripe.id, name: 'Stripe' },
+        { id: orders.id, name: 'Orders' },
+      ],
+    });
+
+    expect(updated.tokens.map(({ id, type }) => [id, type])).toEqual([
+      [grafana.id, 'apiKey'],
+      [stripe.id, 'apiKey'],
+      [orders.id, 'connectionString'],
+    ]);
+    const { tokens } = await revealVaultSecrets('alice', created.id);
+    expect(tokens[grafana.id]).toBe('grafana-secret');
+    expect(tokens[orders.id]).toBe('mongodb://app:pw@db:27017/orders');
   });
 
   it('ignores account ids that do not belong to the entry', async () => {
@@ -289,6 +324,7 @@ describe('vaultService', () => {
     [{ name: 'x', accounts: {} }, /accounts/],
     [{ name: 'x', tokens: {} }, /tokens/],
     [{ name: 'x', tokens: [{ name: 'CI' }] }, /needs a value/],
+    [{ name: 'x', tokens: [{ name: 'CI', type: 'ssh', token: 'v' }] }, /token type/],
   ])('rejects invalid input %#', async (input, message) => {
     await expect(createVaultEntry('alice', input)).rejects.toThrow(message);
   });

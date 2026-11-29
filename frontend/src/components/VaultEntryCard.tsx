@@ -15,7 +15,12 @@ import {
 import type { VaultEntry, VaultSecrets } from '@/types';
 import { revealVaultSecrets } from '@/services/vaultService';
 import { copyText } from '@/utils/clipboard';
-import { rankVaultTags, vaultBrowsableUrl, vaultEndpoint } from '@/utils/vaultFilters';
+import {
+  rankVaultTags,
+  VAULT_CREDENTIAL_TYPE_LABEL_KEYS,
+  vaultBrowsableUrl,
+  vaultEndpoint,
+} from '@/utils/vaultFilters';
 import VaultAvatar from './VaultAvatar';
 import VaultTagChip from './VaultTagChip';
 
@@ -109,10 +114,7 @@ const VaultEntryCard: React.FC<VaultEntryCardProps> = ({
   }, [revision, secrets, entry.id]);
   const endpoint = vaultEndpoint(entry);
   const browsableUrl = vaultBrowsableUrl(entry.url);
-  const counts = [
-    entry.accounts.length > 0 && t('vault.accountCount', { count: entry.accounts.length }),
-    entry.tokens.length > 0 && t('vault.tokenCount', { count: entry.tokens.length }),
-  ].filter(Boolean);
+  const credentialCount = entry.accounts.length + entry.tokens.length;
 
   const loadSecrets = async (): Promise<VaultSecrets | null> => {
     if (secrets) return secrets;
@@ -216,9 +218,9 @@ const VaultEntryCard: React.FC<VaultEntryCardProps> = ({
             </div>
           )}
         </div>
-        {counts.length > 0 && (
+        {credentialCount > 0 && (
           <span className="hidden sm:inline hub-mono text-[11px] text-[var(--hub-ink-3)] flex-shrink-0">
-            {counts.join(' · ')}
+            {t('vault.accountCount', { count: credentialCount })}
           </span>
         )}
         <div className="flex items-center gap-1 flex-shrink-0">
@@ -314,8 +316,8 @@ const VaultEntryCard: React.FC<VaultEntryCardProps> = ({
               />
             </DetailRow>
           )}
-          {entry.accounts.map((account, index) => (
-            <DetailRow key={account.id} label={index === 0 ? t('vault.sectionAccounts') : ''}>
+          {entry.accounts.map((account) => (
+            <DetailRow key={account.id} label={t(VAULT_CREDENTIAL_TYPE_LABEL_KEYS.password)}>
               {account.username ? (
                 <>
                   <span className="hub-mono text-[12.5px] truncate text-[var(--hub-ink)]">
@@ -352,8 +354,8 @@ const VaultEntryCard: React.FC<VaultEntryCardProps> = ({
               )}
             </DetailRow>
           ))}
-          {entry.tokens.map((token, index) => (
-            <DetailRow key={token.id} label={index === 0 ? t('vault.sectionTokens') : ''}>
+          {entry.tokens.map((token) => (
+            <DetailRow key={token.id} label={t(VAULT_CREDENTIAL_TYPE_LABEL_KEYS[token.type])}>
               {token.name ? (
                 <span className="hub-mono text-[12.5px] truncate text-[var(--hub-ink)]">
                   {token.name}
@@ -366,7 +368,11 @@ const VaultEntryCard: React.FC<VaultEntryCardProps> = ({
               <span className="text-[var(--hub-ink-3)]" aria-hidden="true">
                 ·
               </span>
-              {renderSecret('token', token.id, token.name || t('vault.bearerToken'))}
+              {renderSecret(
+                'token',
+                token.id,
+                token.name || t(VAULT_CREDENTIAL_TYPE_LABEL_KEYS[token.type]),
+              )}
             </DetailRow>
           ))}
           {!entry.url &&

@@ -593,9 +593,12 @@ export type VaultAccountSummary = Omit<VaultAccount, 'link'> & {
   link?: VaultAccountLink & { entryName: string | null };
 };
 
+export type VaultTokenType = 'bearer' | 'apiKey' | 'connectionString';
+
 export interface VaultToken {
   id: string;
   name: string;
+  type?: VaultTokenType;
 }
 
 export interface StoredVaultEntry {
@@ -625,7 +628,7 @@ export interface VaultSecrets {
 export type VaultEntrySummary = Omit<
   StoredVaultEntry,
   'owner' | 'encryptedSecrets' | 'accounts' | 'tokens' | 'hasBearerToken' | 'starred'
-> & { accounts: VaultAccountSummary[]; tokens: VaultToken[]; starred: boolean };
+> & { accounts: VaultAccountSummary[]; tokens: Required<VaultToken>[]; starred: boolean };
 
 export interface VaultAccountInput {
   id?: string;
@@ -637,6 +640,7 @@ export interface VaultAccountInput {
 export interface VaultTokenInput {
   id?: string;
   name?: string;
+  type?: VaultTokenType;
   token?: string;
 }
 

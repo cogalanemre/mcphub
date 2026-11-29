@@ -107,6 +107,27 @@ describe('vault hub tools', () => {
     expect(await names({ query: 'cache' })).toEqual(['Cache']);
   });
 
+  it('stores API keys and connection strings with their type', async () => {
+    const created = await executeVaultTool(
+      'mcphub_vault_create',
+      {
+        name: 'Payments',
+        tokens: [
+          { name: 'Stripe', type: 'apiKey', token: 'stripe-secret' },
+          { name: 'Ledger', type: 'connectionString', token: 'postgres://u:p@db/ledger' },
+        ],
+      },
+      'alice',
+    );
+
+    expect(created.isError).toBeUndefined();
+    expect(created.content[0].text).not.toMatch(/stripe-secret|postgres:/);
+    expect(payload(created).entry.tokens).toEqual([
+      { id: expect.any(String), name: 'Stripe', type: 'apiKey' },
+      { id: expect.any(String), name: 'Ledger', type: 'connectionString' },
+    ]);
+  });
+
   it('reports validation errors as tool errors', async () => {
     const result = await executeVaultTool('mcphub_vault_create', { name: 'x', port: 0 }, 'alice');
     expect(result.isError).toBe(true);
