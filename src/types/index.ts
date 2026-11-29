@@ -599,7 +599,11 @@ export interface VaultToken {
   id: string;
   name: string;
   type?: VaultTokenType;
+  accountId?: string;
 }
+
+export type VaultTokenSummary = Required<Omit<VaultToken, 'accountId'>> &
+  Pick<VaultToken, 'accountId'>;
 
 export interface StoredVaultEntry {
   id: string;
@@ -628,7 +632,7 @@ export interface VaultSecrets {
 export type VaultEntrySummary = Omit<
   StoredVaultEntry,
   'owner' | 'encryptedSecrets' | 'accounts' | 'tokens' | 'hasBearerToken' | 'starred'
-> & { accounts: VaultAccountSummary[]; tokens: Required<VaultToken>[]; starred: boolean };
+> & { accounts: VaultAccountSummary[]; tokens: VaultTokenSummary[]; starred: boolean };
 
 export interface VaultAccountInput {
   id?: string;
@@ -642,6 +646,8 @@ export interface VaultTokenInput {
   name?: string;
   type?: VaultTokenType;
   token?: string;
+  accountId?: string | null;
+  accountIndex?: number | null;
 }
 
 export interface VaultEntryInput {

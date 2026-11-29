@@ -11,7 +11,9 @@ import {
   VAULT_CREDENTIAL_TYPES,
   VAULT_SECRET_PLACEHOLDER_KEYS,
   vaultBrowsableUrl,
+  vaultConnectionTemplate,
   vaultHeaderValue,
+  vaultReference,
   vaultTagColor,
 } from '../../frontend/src/utils/vaultFilters';
 
@@ -96,6 +98,22 @@ describe('vaultFilters', () => {
         expect([locale, key, typeof value]).toEqual([locale, key, 'string']);
       }
     }
+  });
+
+  it('builds plain references for environment variables', () => {
+    expect(vaultReference('entry-1', 'token-1')).toBe('{{vault:entry-1/token-1}}');
+  });
+
+  it('starts a connection string from every field and the entry URL scheme', () => {
+    expect(vaultConnectionTemplate('mongodb+srv://cluster.example.com')).toBe(
+      'mongodb+srv://{{username}}:{{password}}@{{host}}:{{port}}',
+    );
+    expect(vaultConnectionTemplate('db.example.com')).toBe(
+      'scheme://{{username}}:{{password}}@{{host}}:{{port}}',
+    );
+    expect(vaultConnectionTemplate(null)).toBe(
+      'scheme://{{username}}:{{password}}@{{host}}:{{port}}',
+    );
   });
 
   it('finds entries by the name of a stored token', () => {

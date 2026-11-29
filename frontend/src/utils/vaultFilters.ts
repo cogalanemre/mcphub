@@ -26,6 +26,20 @@ export const VAULT_SECRET_PLACEHOLDER_KEYS: Record<VaultCredentialType, string> 
 export const isVaultHeaderTokenType = (type: VaultTokenType): boolean =>
   type === 'bearer' || type === 'apiKey';
 
+export const VAULT_CONNECTION_FIELDS = '{{username}}, {{password}}, {{host}}, {{port}}';
+
+export const VAULT_CONNECTION_EXAMPLE = 'mongodb://{{username}}:{{password}}@{{host}}:{{port}}/db';
+
+export const usesVaultAccountFields = (template: string): boolean =>
+  /\{\{(username|password)\}\}/.test(template);
+
+export const VAULT_CONNECTION_SCHEMES = 'mongodb, mongodb+srv, postgresql, mysql, redis, amqp';
+
+export const vaultConnectionTemplate = (url?: string | null): string => {
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(url?.trim() ?? '')?.[1] ?? 'scheme';
+  return `${scheme}://{{username}}:{{password}}@{{host}}:{{port}}`;
+};
+
 const FIXED_TAG_COLORS: Record<string, string> = {
   prod: 'var(--hub-err)',
   uat: 'var(--hub-warn)',
@@ -123,13 +137,16 @@ export const parseVaultHeaderValue = (
   };
 };
 
+export const vaultReference = (entryId: string, tokenId: string): string =>
+  `{{vault:${entryId}/${tokenId}}}`;
+
 export const vaultHeaderValue = (
   headerName: string,
   entryId: string,
   tokenId: string,
   type: VaultTokenType = 'bearer',
 ): string => {
-  const reference = `{{vault:${entryId}/${tokenId}}}`;
+  const reference = vaultReference(entryId, tokenId);
   return type === 'bearer' && headerName.trim().toLowerCase() === 'authorization'
     ? `Bearer ${reference}`
     : reference;

@@ -7,12 +7,14 @@ import {
   parseVaultHeaderValue,
   VAULT_CREDENTIAL_TYPE_LABEL_KEYS,
   vaultHeaderValue,
+  vaultReference,
 } from '@/utils/vaultFilters';
 import { FORM_CONTROL_CLASS } from './FormPrimitives';
 
 interface VaultHeaderValueProps {
   value: string;
-  headerName: string;
+  headerName?: string;
+  target?: 'header' | 'env';
   placeholder: string;
   entries: VaultEntry[] | null;
   onChange: (value: string) => void;
@@ -20,7 +22,8 @@ interface VaultHeaderValueProps {
 
 const VaultHeaderValue: React.FC<VaultHeaderValueProps> = ({
   value,
-  headerName,
+  headerName = '',
+  target = 'header',
   placeholder,
   entries,
   onChange,
@@ -95,7 +98,9 @@ const VaultHeaderValue: React.FC<VaultHeaderValueProps> = ({
   const withTokens = (entries ?? [])
     .map((entry) => ({
       entry,
-      tokens: entry.tokens.filter((token) => isVaultHeaderTokenType(token.type)),
+      tokens: entry.tokens.filter(
+        (token) => target === 'env' || isVaultHeaderTokenType(token.type),
+      ),
     }))
     .filter(({ tokens }) => tokens.length > 0);
   return (
@@ -129,7 +134,9 @@ const VaultHeaderValue: React.FC<VaultHeaderValueProps> = ({
           }}
         >
           {withTokens.length === 0 ? (
-            <p className="px-3 py-2 text-xs text-[var(--hub-ink-3)]">{t('vault.pickerEmpty')}</p>
+            <p className="px-3 py-2 text-xs text-[var(--hub-ink-3)]">
+              {target === 'env' ? t('vault.envPickerEmpty') : t('vault.pickerEmpty')}
+            </p>
           ) : (
             withTokens.map(({ entry, tokens }) => (
               <div key={entry.id} className="py-0.5">
@@ -142,7 +149,11 @@ const VaultHeaderValue: React.FC<VaultHeaderValueProps> = ({
                     type="button"
                     className="w-full flex items-center gap-2 px-3 py-1.5 text-left text-[12.5px] text-[var(--hub-ink)] hover:bg-[var(--hub-surface-hover)]"
                     onClick={() => {
-                      onChange(vaultHeaderValue(headerName, entry.id, token.id, token.type));
+                      onChange(
+                        target === 'env'
+                          ? vaultReference(entry.id, token.id)
+                          : vaultHeaderValue(headerName, entry.id, token.id, token.type),
+                      );
                       setOpen(false);
                     }}
                   >

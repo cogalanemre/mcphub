@@ -13,6 +13,7 @@ import {
   getVaultEntry,
   listVaultEntries,
   findServersUsingVaultEntry,
+  resolveVaultEnvReferences,
   resolveVaultHeaderReferences,
   revealVaultSecrets,
   setVaultEntryStarred,
@@ -27,7 +28,12 @@ jest.mock('../../src/dao/DaoFactory.js', () => ({
   getServerDao: () => ({ findAll: async () => mockServers }),
 }));
 
-let mockServers: Array<{ name: string; owner?: string; headers?: Record<string, string> }> = [];
+let mockServers: Array<{
+  name: string;
+  owner?: string;
+  headers?: Record<string, string>;
+  env?: Record<string, string>;
+}> = [];
 
 let directory: string;
 const originalPath = process.env.MCPHUB_SETTING_PATH;
@@ -439,6 +445,74 @@ describe('vaultService', () => {
         vaultEvents.off('tokensChanged', listener);
       }
     });
+
+    it('fills references in server environments and keeps the tokens they use', async () => {
+      const created = await createVaultEntry('alice', {
+        name: 'Orders',
+        host: 'db.internal',
+        port: 27017,
+        accounts: [{ username: 'app', password: 'p@ss' }],
+        tokens: [
+          {
+            name: 'App',
+            type: 'connectionString',
+            accountIndex: 0,
+            token: 'mongodb://{{username}}:{{password}}@{{host}}:{{port}}/orders',
+          },
+        ],
+      });
+      const env = {
+        MDB_MCP_CONNECTION_STRING: reference(created.id, created.tokens[0].id),
+        PATH: '/bin',
+      };
+
+      expect(await resolveVaultEnvReferences(env, 'alice')).toEqual({
+        MDB_MCP_CONNECTION_STRING: 'mongodb://app:p%40ss@db.internal:27017/orders',
+        PATH: '/bin',
+      });
+      await expect(resolveVaultEnvReferences({ X: '{{vault:oops}}' }, 'alice')).rejects.toThrow(
+        /Environment variable "X" has an invalid vault reference/,
+      );
+
+      mockServers = [{ name: 'mongodb', owner: 'alice', env }];
+      expect(await findServersUsingVaultEntry('alice', created.id)).toEqual(['mongodb']);
+      await expect(
+        updateVaultEntry('alice', created.id, { name: 'Orders', tokens: [] }),
+      ).rejects.toThrow(/mongodb/);
+    });
+
+    it('announces entries whose connection strings read a changed linked account', async () => {
+      const ldap = await createVaultEntry('alice', {
+        name: 'LDAP',
+        accounts: [{ username: 'emre', password: 'one' }],
+      });
+      const reports = await createVaultEntry('alice', {
+        name: 'Reports',
+        accounts: [{ link: { entryId: ldap.id, accountId: ldap.accounts[0].id } }],
+        tokens: [
+          {
+            name: 'PG',
+            type: 'connectionString',
+            accountIndex: 0,
+            token: 'postgres://{{username}}:{{password}}@h/db',
+          },
+        ],
+      });
+      const listener = jest.fn();
+      vaultEvents.on('tokensChanged', listener);
+      try {
+        await updateVaultEntry('alice', ldap.id, {
+          name: 'LDAP',
+          accounts: [{ id: ldap.accounts[0].id, username: 'emre', password: 'two' }],
+        });
+        expect(listener).toHaveBeenCalledWith({ owner: 'alice', entryId: reports.id });
+        expect((await revealVaultSecrets('alice', reports.id)).tokens[reports.tokens[0].id]).toBe(
+          'postgres://emre:two@h/db',
+        );
+      } finally {
+        vaultEvents.off('tokensChanged', listener);
+      }
+    });
   });
 
   describe('linked accounts', () => {
@@ -552,6 +626,119 @@ describe('vaultService', () => {
       await deleteVaultEntry('alice', jenkins.id);
       await deleteVaultEntry('alice', source.id);
       expect(await listVaultEntries('alice')).toEqual([]);
+    });
+  });
+
+  describe('connection string templates', () => {
+    const orders = {
+      name: 'Orders',
+      host: 'db.internal',
+      port: 27017,
+      accounts: [
+        { username: 'reader', password: 'ro' },
+        { username: 'app', password: 'p@ss:w/rd' },
+      ],
+      tokens: [
+        {
+          name: 'App',
+          type: 'connectionString' as const,
+          accountIndex: 1,
+          token: 'mongodb://{{username}}:{{password}}@{{host}}:{{port}}/orders',
+        },
+        {
+          name: 'Report',
+          type: 'connectionString' as const,
+          token: 'Server={{host}};Password=literal',
+        },
+      ],
+    };
+
+    it('fills the template from the chosen account, host and port', async () => {
+      const created = await createVaultEntry('alice', orders);
+      const [reader, app] = created.accounts;
+      const [appString, report] = created.tokens;
+      expect(appString).toMatchObject({ type: 'connectionString', accountId: app.id });
+      expect(report.accountId).toBeUndefined();
+
+      const { tokens } = await revealVaultSecrets('alice', created.id);
+      expect(tokens[appString.id]).toBe('mongodb://app:p%40ss%3Aw%2Frd@db.internal:27017/orders');
+      expect(tokens[report.id]).toBe('Server=db.internal;Password=literal');
+
+      await updateVaultEntry('alice', created.id, {
+        name: 'Orders',
+        host: 'db.internal',
+        port: 27017,
+        accounts: [
+          { id: reader.id, username: 'reader' },
+          { id: app.id, username: 'app', password: 'rotated' },
+        ],
+      });
+      expect((await revealVaultSecrets('alice', created.id)).tokens[appString.id]).toBe(
+        'mongodb://app:rotated@db.internal:27017/orders',
+      );
+    });
+
+    it('keeps the username and password raw outside URI templates', async () => {
+      const created = await createVaultEntry('alice', {
+        name: 'Ledger',
+        host: 'sql.internal',
+        accounts: [{ username: 'svc', password: 'a;b@c' }],
+        tokens: [
+          {
+            name: 'ADO',
+            type: 'connectionString',
+            accountIndex: 0,
+            token: 'Server={{host}};User Id={{username}};Password={{password}}',
+          },
+        ],
+      });
+      const { tokens } = await revealVaultSecrets('alice', created.id);
+      expect(tokens[created.tokens[0].id]).toBe('Server=sql.internal;User Id=svc;Password=a;b@c');
+    });
+
+    it('reads the credentials of a linked account', async () => {
+      const ldap = await createVaultEntry('alice', {
+        name: 'LDAP',
+        accounts: [{ username: 'emre', password: 'ldap-secret' }],
+      });
+      const reports = await createVaultEntry('alice', {
+        name: 'Reports',
+        host: 'pg.internal',
+        accounts: [{ link: { entryId: ldap.id, accountId: ldap.accounts[0].id } }],
+        tokens: [
+          {
+            name: 'PG',
+            type: 'connectionString',
+            accountIndex: 0,
+            token: 'postgres://{{username}}:{{password}}@{{host}}/reports',
+          },
+        ],
+      });
+      const { tokens } = await revealVaultSecrets('alice', reports.id);
+      expect(tokens[reports.tokens[0].id]).toBe('postgres://emre:ldap-secret@pg.internal/reports');
+    });
+
+    it('rejects templates it cannot fill and keeps the accounts they use', async () => {
+      await expect(
+        createVaultEntry('alice', {
+          name: 'x',
+          tokens: [{ name: 'x', type: 'connectionString', token: 'mongodb://{{password}}@h' }],
+        }),
+      ).rejects.toThrow(/Pick the account/);
+      await expect(
+        createVaultEntry('alice', {
+          ...orders,
+          tokens: [{ ...orders.tokens[0], accountIndex: 5 }],
+        }),
+      ).rejects.toThrow(/accountIndex/);
+
+      const created = await createVaultEntry('alice', orders);
+      await expect(
+        updateVaultEntry('alice', created.id, {
+          name: 'Orders',
+          accounts: [{ id: created.accounts[0].id, username: 'reader' }],
+        }),
+      ).rejects.toThrow(/not in this entry/);
     });
   });
 });

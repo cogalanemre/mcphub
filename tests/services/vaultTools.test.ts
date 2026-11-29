@@ -128,6 +128,33 @@ describe('vault hub tools', () => {
     ]);
   });
 
+  it('fills a connection string from the account picked by index', async () => {
+    const created = await executeVaultTool(
+      'mcphub_vault_create',
+      {
+        name: 'Orders',
+        host: 'db.internal',
+        accounts: [{ username: 'app', password: 'app-secret' }],
+        tokens: [
+          {
+            name: 'App',
+            type: 'connectionString',
+            accountIndex: 0,
+            token: 'mongodb://{{username}}:{{password}}@{{host}}/orders',
+          },
+        ],
+      },
+      'alice',
+    );
+
+    expect(created.isError).toBeUndefined();
+    const { entry } = payload(created);
+    expect(entry.tokens[0].accountId).toBe(entry.accounts[0].id);
+    expect((await revealVaultSecrets('alice', entry.id)).tokens[entry.tokens[0].id]).toBe(
+      'mongodb://app:app-secret@db.internal/orders',
+    );
+  });
+
   it('reports validation errors as tool errors', async () => {
     const result = await executeVaultTool('mcphub_vault_create', { name: 'x', port: 0 }, 'alice');
     expect(result.isError).toBe(true);

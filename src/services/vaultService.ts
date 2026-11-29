@@ -22,6 +22,7 @@ import type {
   VaultSecrets,
   VaultToken,
   VaultTokenInput,
+  VaultTokenSummary,
   VaultTokenType,
 } from '../types/index.js';
 
@@ -50,10 +51,37 @@ const HOST_PATTERN = /^[A-Za-z0-9._:[\]%-]+$/;
 const LEGACY_TOKEN_ID = 'bearer';
 const DEFAULT_TOKEN_TYPE: VaultTokenType = 'bearer';
 
-const storedTokens = (entry: StoredVaultEntry): Required<VaultToken>[] =>
+const CONNECTION_FIELDS = /\{\{(username|password|host|port)\}\}/g;
+const CONNECTION_ACCOUNT_FIELDS = /\{\{(username|password)\}\}/;
+const URI_SCHEME = /^\s*[a-z][a-z0-9+.-]*:\/\//i;
+
+const storedTokens = (entry: StoredVaultEntry): VaultTokenSummary[] =>
   (entry.tokens ?? (entry.hasBearerToken ? [{ id: LEGACY_TOKEN_ID, name: '' }] : [])).map(
-    ({ id, name, type }) => ({ id, name, type: type ?? DEFAULT_TOKEN_TYPE }),
+    ({ id, name, type, accountId }) => ({
+      id,
+      name,
+      type: type ?? DEFAULT_TOKEN_TYPE,
+      ...(accountId ? { accountId } : {}),
+    }),
   );
+
+export const renderConnectionString = (
+  template: string,
+  fields: {
+    username?: string;
+    password?: string;
+    host?: string | null;
+    port?: number | null;
+  },
+): string => {
+  const encode = URI_SCHEME.test(template);
+  return template.replace(CONNECTION_FIELDS, (_, field: string) => {
+    if (field === 'host') return fields.host ?? '';
+    if (field === 'port') return fields.port ? String(fields.port) : '';
+    const value = (field === 'username' ? fields.username : fields.password) ?? '';
+    return encode ? encodeURIComponent(value) : value;
+  });
+};
 
 const normalizeTokenType = (value: unknown, fallback: VaultTokenType): VaultTokenType => {
   if (value === undefined || value === null || value === '') return fallback;
@@ -261,8 +289,9 @@ const buildEntry = async (
   const knownAccounts = new Set(current?.accounts.map((account) => account.id) ?? []);
   const passwords: Record<string, string> = {};
   const accounts: VaultAccount[] = [];
+  const accountIdByIndex: Array<string | undefined> = [];
   const usedIds = new Set<string>();
-  for (const raw of rawAccounts as VaultAccountInput[]) {
+  for (const [index, raw] of (rawAccounts as VaultAccountInput[]).entries()) {
     if (!raw || typeof raw !== 'object') throw new VaultError('Each account must be an object');
     if (raw.link) {
       const link = await validateLink(owner, current?.id, raw.link);
@@ -272,6 +301,7 @@ const buildEntry = async (
           : randomUUID();
       usedIds.add(linkedId);
       accounts.push({ id: linkedId, username: '', hasPassword: false, link });
+      accountIdByIndex[index] = linkedId;
       continue;
     }
     const username = optionalText(raw.username, 'username', VAULT_LIMITS.username);
@@ -287,7 +317,26 @@ const buildEntry = async (
     if (stored) passwords[id] = stored;
     if (!username && !stored) continue;
     accounts.push({ id, username: username ?? '', hasPassword: Boolean(stored) });
+    accountIdByIndex[index] = id;
   }
+
+  const connectionAccount = (raw: VaultTokenInput, previousId?: string): string | undefined => {
+    if (raw.accountIndex !== undefined && raw.accountIndex !== null) {
+      const accountId = Number.isInteger(raw.accountIndex)
+        ? accountIdByIndex[raw.accountIndex]
+        : undefined;
+      if (!accountId)
+        throw new VaultError(
+          'accountIndex must point to an account of this entry with a username or password',
+        );
+      return accountId;
+    }
+    const accountId = raw.accountId === undefined ? previousId : raw.accountId;
+    if (accountId === undefined || accountId === null || accountId === '') return undefined;
+    if (typeof accountId !== 'string' || !accounts.some((account) => account.id === accountId))
+      throw new VaultError('A connection string refers to an account that is not in this entry');
+    return accountId;
+  };
 
   const currentTokens = current ? storedTokens(current) : [];
   const rawTokens = body.tokens === undefined ? currentTokens : body.tokens;
@@ -311,8 +360,16 @@ const buildEntry = async (
     usedTokenIds.add(tokenId);
     const stored = value ?? previous.tokens[tokenId];
     if (!stored) throw new VaultError('Each new token needs a value');
+    const accountId =
+      type === 'connectionString'
+        ? connectionAccount(raw, knownTokens.get(tokenId)?.accountId)
+        : undefined;
+    if (type === 'connectionString' && !accountId && CONNECTION_ACCOUNT_FIELDS.test(stored))
+      throw new VaultError(
+        'Pick the account whose username and password fill this connection string',
+      );
     tokenValues[tokenId] = stored;
-    tokens.push({ id: tokenId, name: tokenName ?? '', type });
+    tokens.push({ id: tokenId, name: tokenName ?? '', type, ...(accountId ? { accountId } : {}) });
   }
 
   const id = current?.id ?? randomUUID();
@@ -387,7 +444,7 @@ export const findServersUsingVaultEntry = async (
     .filter(
       (server) =>
         server.owner === owner &&
-        listVaultReferences(server.headers).some(
+        [...listVaultReferences(server.headers), ...listVaultReferences(server.env)].some(
           (reference) =>
             reference.entryId === entryId && (!tokenIds || tokenIds.has(reference.tokenId)),
         ),
@@ -402,13 +459,84 @@ const assertUnused = async (owner: string, entryId: string, tokenIds?: ReadonlyS
     );
 };
 
-export const resolveVaultHeaderReferences = async (
-  headers: Record<string, string>,
-  owner: string | undefined,
+const accountCredentials = async (
+  owner: string,
+  entry: StoredVaultEntry,
+  secrets: VaultSecrets,
+): Promise<Map<string, { username: string; password?: string }>> => {
+  const sources = new Map<
+    string,
+    Promise<{ entry: StoredVaultEntry; secrets: VaultSecrets } | null>
+  >();
+  const sourceOf = (entryId: string) => {
+    if (!sources.has(entryId))
+      sources.set(
+        entryId,
+        (async () => {
+          const source = await getVaultEntryDao().findById(entryId);
+          return source && source.owner === owner
+            ? { entry: source, secrets: await decryptSecrets(source) }
+            : null;
+        })(),
+      );
+    return sources.get(entryId)!;
+  };
+  const credentials = new Map<string, { username: string; password?: string }>();
+  for (const account of entry.accounts) {
+    const link = account.link;
+    if (!link) {
+      credentials.set(account.id, {
+        username: account.username,
+        password: secrets.passwords[account.id],
+      });
+      continue;
+    }
+    const source = await sourceOf(link.entryId);
+    const target = source?.entry.accounts.find((item) => item.id === link.accountId && !item.link);
+    credentials.set(account.id, {
+      username: target?.username ?? '',
+      password: target ? source?.secrets.passwords[target.id] : undefined,
+    });
+  }
+  return credentials;
+};
+
+const resolveTokenValues = async (
+  owner: string,
+  entry: StoredVaultEntry,
+  secrets: VaultSecrets,
+  known?: Map<string, { username: string; password?: string }>,
 ): Promise<Record<string, string>> => {
-  if (!Object.values(headers).some(hasVaultReference)) return headers;
+  const tokens = storedTokens(entry);
+  const credentials =
+    known ??
+    (tokens.some((token) => token.accountId)
+      ? await accountCredentials(owner, entry, secrets)
+      : new Map<string, { username: string; password?: string }>());
+  const values: Record<string, string> = {};
+  for (const token of tokens) {
+    const value = secrets.tokens[token.id];
+    if (!value) continue;
+    values[token.id] =
+      token.type === 'connectionString'
+        ? renderConnectionString(value, {
+            ...(token.accountId ? credentials.get(token.accountId) : undefined),
+            host: entry.host,
+            port: entry.port,
+          })
+        : value;
+  }
+  return values;
+};
+
+const resolveVaultReferences = async (
+  values: Record<string, string>,
+  owner: string | undefined,
+  label: 'Header' | 'Environment variable',
+): Promise<Record<string, string>> => {
+  if (!Object.values(values).some(hasVaultReference)) return values;
   if (!owner) throw new VaultError('Vault references need a server owner');
-  const loaded = new Map<string, Promise<{ tokens: VaultToken[]; secrets: VaultSecrets }>>();
+  const loaded = new Map<string, Promise<Record<string, string>>>();
   const tokenValue = async ({ entryId, tokenId }: VaultReference): Promise<string> => {
     if (!loaded.has(entryId))
       loaded.set(
@@ -419,34 +547,41 @@ export const resolveVaultHeaderReferences = async (
             throw new VaultNotFoundError(
               `A vault entry referenced by this server is not in ${owner}'s vault`,
             );
-          return { tokens: storedTokens(entry), secrets: await decryptSecrets(entry) };
+          return resolveTokenValues(owner, entry, await decryptSecrets(entry));
         })(),
       );
-    const { tokens, secrets } = await loaded.get(entryId)!;
-    const value = tokens.some((token) => token.id === tokenId)
-      ? secrets.tokens[tokenId]
-      : undefined;
+    const value = (await loaded.get(entryId)!)[tokenId];
     if (!value)
       throw new VaultNotFoundError('A vault token referenced by this server no longer exists');
     return value;
   };
   const resolved: Record<string, string> = {};
-  for (const [name, value] of Object.entries(headers)) {
+  for (const [name, value] of Object.entries(values)) {
     if (!hasVaultReference(value)) {
       resolved[name] = value;
       continue;
     }
     if (!isWellFormedVaultValue(value))
-      throw new VaultError(`Header "${name}" has an invalid vault reference`);
-    const values: string[] = [];
-    for (const reference of vaultReferencesIn(value)) values.push(await tokenValue(reference));
-    const output = replaceVaultReferences(value, values);
-    if (/[\r\n]/.test(output))
+      throw new VaultError(`${label} "${name}" has an invalid vault reference`);
+    const filled: string[] = [];
+    for (const reference of vaultReferencesIn(value)) filled.push(await tokenValue(reference));
+    const output = replaceVaultReferences(value, filled);
+    if (label === 'Header' && /[\r\n]/.test(output))
       throw new VaultError(`The vault token for header "${name}" contains a line break`);
     resolved[name] = output;
   }
   return resolved;
 };
+
+export const resolveVaultHeaderReferences = (
+  headers: Record<string, string>,
+  owner: string | undefined,
+): Promise<Record<string, string>> => resolveVaultReferences(headers, owner, 'Header');
+
+export const resolveVaultEnvReferences = (
+  env: Record<string, string>,
+  owner: string | undefined,
+): Promise<Record<string, string>> => resolveVaultReferences(env, owner, 'Environment variable');
 
 const byName = (a: VaultEntrySummary, b: VaultEntrySummary) =>
   Number(b.starred) - Number(a.starred) ||
@@ -485,10 +620,34 @@ export const updateVaultEntry = async (
   );
   if (removed.size) await assertUnused(owner, id, removed);
   await assertNotLinked(owner, id, entry);
-  const [before, after] = await Promise.all([decryptSecrets(current), decryptSecrets(entry)]);
+  const [beforeSecrets, afterSecrets] = await Promise.all([
+    decryptSecrets(current),
+    decryptSecrets(entry),
+  ]);
+  const [before, after] = await Promise.all([
+    resolveTokenValues(owner, current, beforeSecrets),
+    resolveTokenValues(owner, entry, afterSecrets),
+  ]);
+  const ownCredentials = (source: StoredVaultEntry, secrets: VaultSecrets) =>
+    JSON.stringify(
+      source.accounts
+        .filter((account) => !account.link)
+        .map((account) => [account.id, account.username, secrets.passwords[account.id] ?? null]),
+    );
   await getVaultEntryDao().save(entry);
-  if (JSON.stringify(before.tokens) !== JSON.stringify(after.tokens))
+  if (JSON.stringify(before) !== JSON.stringify(after))
     vaultEvents.emit('tokensChanged', { owner, entryId: id } satisfies VaultTokensChanged);
+  if (ownCredentials(current, beforeSecrets) !== ownCredentials(entry, afterSecrets))
+    for (const linking of await getVaultEntryDao().findByOwner(owner))
+      if (
+        linking.id !== id &&
+        linking.accounts.some((account) => account.link?.entryId === id) &&
+        storedTokens(linking).some((token) => token.accountId)
+      )
+        vaultEvents.emit('tokensChanged', {
+          owner,
+          entryId: linking.id,
+        } satisfies VaultTokensChanged);
   return summarize(owner, entry);
 };
 
@@ -513,44 +672,11 @@ export const deleteVaultEntry = async (owner: string, id: string): Promise<void>
 export const revealVaultSecrets = async (owner: string, id: string): Promise<VaultSecrets> => {
   const entry = await findOwned(owner, id);
   const secrets = await decryptSecrets(entry);
+  const credentials = await accountCredentials(owner, entry, secrets);
   const passwords: Record<string, string> = {};
-  const sources = new Map<
-    string,
-    Promise<{ entry: StoredVaultEntry; secrets: VaultSecrets } | null>
-  >();
-  const sourceOf = (entryId: string) => {
-    if (!sources.has(entryId))
-      sources.set(
-        entryId,
-        (async () => {
-          const source = await getVaultEntryDao().findById(entryId);
-          return source && source.owner === owner
-            ? { entry: source, secrets: await decryptSecrets(source) }
-            : null;
-        })(),
-      );
-    return sources.get(entryId)!;
-  };
-  for (const account of entry.accounts) {
-    const link = account.link;
-    if (link) {
-      const source = await sourceOf(link.entryId);
-      const target = source?.entry.accounts.find(
-        (item) => item.id === link.accountId && !item.link,
-      );
-      const password = target ? source?.secrets.passwords[target.id] : undefined;
-      if (password) passwords[account.id] = password;
-      continue;
-    }
-    const password = secrets.passwords[account.id];
-    if (password) passwords[account.id] = password;
-  }
-  const tokens: Record<string, string> = {};
-  for (const token of storedTokens(entry)) {
-    const value = secrets.tokens[token.id];
-    if (value) tokens[token.id] = value;
-  }
-  return { passwords, tokens };
+  for (const [accountId, { password }] of credentials)
+    if (password) passwords[accountId] = password;
+  return { passwords, tokens: await resolveTokenValues(owner, entry, secrets, credentials) };
 };
 
 export const deleteVaultEntriesForOwner = async (owner: string): Promise<void> => {

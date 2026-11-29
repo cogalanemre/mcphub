@@ -405,6 +405,15 @@ const VaultEntryCard: React.FC<VaultEntryCardProps> = ({
                   {t('vault.noTokenName')}
                 </span>
               )}
+              {token.accountId && (
+                <span className="text-[11px] truncate text-[var(--hub-ink-3)]">
+                  {t('vault.usesAccount', {
+                    name:
+                      entry.accounts.find((account) => account.id === token.accountId)?.username ||
+                      t('vault.noUsername'),
+                  })}
+                </span>
+              )}
               <span className="text-[var(--hub-ink-3)]" aria-hidden="true">
                 ·
               </span>

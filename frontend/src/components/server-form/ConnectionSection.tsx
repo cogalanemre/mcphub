@@ -66,10 +66,10 @@ export const ConnectionSection: React.FC<ConnectionSectionProps> = ({
 }) => {
   const { t } = useTranslation();
   const [vaultEntries, setVaultEntries] = useState<VaultEntry[] | null>(null);
-  const usesHttpHeaders = serverType === 'sse' || serverType === 'streamable-http';
+  const usesVault = serverType !== 'openapi';
 
   useEffect(() => {
-    if (!usesHttpHeaders) return;
+    if (!usesVault) return;
     let active = true;
     listVaultEntries()
       .then((entries) => active && setVaultEntries(entries))
@@ -77,7 +77,7 @@ export const ConnectionSection: React.FC<ConnectionSectionProps> = ({
     return () => {
       active = false;
     };
-  }, [usesHttpHeaders]);
+  }, [usesVault]);
 
   return (
     <div className="space-y-4">
@@ -471,6 +471,15 @@ export const ConnectionSection: React.FC<ConnectionSectionProps> = ({
                 getRemoveAriaLabel={(index) =>
                   t('server.removeEnvVar', { index, defaultValue: `Remove variable ${index}` })
                 }
+                renderValue={(item, onValueChange) => (
+                  <VaultHeaderValue
+                    value={item.value}
+                    target="env"
+                    placeholder={t('server.value')}
+                    entries={vaultEntries}
+                    onChange={onValueChange}
+                  />
+                )}
                 separator="="
               />
             </>

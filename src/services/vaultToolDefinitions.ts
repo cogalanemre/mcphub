@@ -66,7 +66,17 @@ export const VAULT_TOOL_DEFINITIONS = [
                 enum: VAULT_TOKEN_TYPES,
                 description: 'Kind of secret. Defaults to bearer.',
               },
-              token: { type: 'string', description: 'The secret value.' },
+              token: {
+                type: 'string',
+                description:
+                  'The secret value. A connection string may use {{username}}, {{password}}, {{host}} and {{port}}; they are filled from the account picked with accountIndex and from host and port, and the username and password are percent-encoded when the value starts with a URI scheme.',
+              },
+              accountIndex: {
+                type: 'integer',
+                minimum: 0,
+                description:
+                  'Connection strings only: position in accounts of the account that fills {{username}} and {{password}}.',
+              },
             },
             required: ['token'],
             additionalProperties: false,

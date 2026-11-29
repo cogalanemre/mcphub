@@ -48,7 +48,12 @@ import {
 } from './vaultToolDefinitions.js';
 import { executeVaultTool } from './vaultTools.js';
 import { vaultEvents, type VaultTokensChanged } from './vaultEvents.js';
-import { findServersUsingVaultEntry, resolveVaultHeaderReferences } from './vaultService.js';
+import {
+  findServersUsingVaultEntry,
+  resolveVaultEnvReferences,
+  resolveVaultHeaderReferences,
+} from './vaultService.js';
+import { hasVaultReference } from '../utils/vaultReferences.js';
 import { isDeepStrictEqual } from 'node:util';
 import { isReplicaMode } from '../utils/replicaMode.js';
 import { withKeyedLock, withReplicaLock } from './replicaLock.js';
@@ -1901,8 +1906,13 @@ export const createTransportFromConfig = async (
       env['npm_config_registry'] = systemConfig.install.npmRegistry;
     }
 
+    const childEnv =
+      !hasPersonalAuthentication(conf) && Object.values(env).some(hasVaultReference)
+        ? await resolveVaultEnvReferences(env, conf.owner)
+        : env;
+
     // Apply proxychains4 wrapper if proxy is configured (Linux/macOS only)
-    let resolvedArgs = replaceEnvVars(conf.args ?? [], env) as string[];
+    let resolvedArgs = replaceEnvVars(conf.args ?? [], childEnv) as string[];
 
     // If this server is pending a reinstall, inject cache-busting flags (uvx only).
     // For npx, the cache directory was already cleared before reconnect.
@@ -1936,19 +1946,25 @@ export const createTransportFromConfig = async (
       cwd: stagingCwd ?? process.cwd(),
       command: finalCommand,
       args: resolvedStagingArgs,
-      env: env,
+      env: childEnv,
       stderr: 'pipe',
       maxBufferSize: validateMaxBufferSize(conf.options?.maxBufferSize),
     });
     if (transport.stderr && hasPersonalAuthentication(conf)) {
       transport.stderr.on('data', () => undefined); // Personal upstream diagnostics can contain raw credentials.
     } else if (transport.stderr) {
+      const vaultValues = Object.entries(childEnv)
+        .filter(([key, value]) => value && value !== env[key])
+        .map(([, value]) => value);
       observeStdioStderr(transport, transport.stderr, (message) => {
         logger.log(
           'Upstream server stderr',
           JSON.stringify({
             serverName: name,
-            message,
+            message: vaultValues.reduce(
+              (text: string, value) => text.split(value).join('[vault]'),
+              message,
+            ),
           }),
         );
       });

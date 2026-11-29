@@ -241,6 +241,7 @@ export interface VaultToken {
   id: string;
   name: string;
   type: VaultTokenType;
+  accountId?: string;
 }
 
 export interface VaultEntry {
@@ -276,6 +277,8 @@ export interface VaultTokenInput {
   name: string;
   type: VaultTokenType;
   token?: string;
+  accountId?: string | null;
+  accountIndex?: number;
 }
 
 export interface VaultEntryInput {

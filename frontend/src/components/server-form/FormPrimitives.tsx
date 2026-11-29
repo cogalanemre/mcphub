@@ -85,15 +85,17 @@ export const FieldLabel: React.FC<FieldLabelProps> = ({
 
 interface PasswordInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> {
   inputClassName?: string;
+  defaultVisible?: boolean;
 }
 
 export const PasswordInput: React.FC<PasswordInputProps> = ({
   inputClassName = FORM_CONTROL_CLASS,
   className = '',
+  defaultVisible = false,
   ...props
 }) => {
   const { t } = useTranslation();
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(defaultVisible);
 
   return (
     <div className={`relative ${className}`}>

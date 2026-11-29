@@ -69,6 +69,7 @@ jest.mock('../../src/dao/index.js', () => ({
 
 jest.mock('../../src/services/vaultService.js', () => ({
   resolveVaultHeaderReferences: jest.fn(),
+  resolveVaultEnvReferences: jest.fn(),
   findServersUsingVaultEntry: jest.fn(async () => []),
 }));
 
@@ -78,14 +79,21 @@ jest.mock('@modelcontextprotocol/client', () => ({
   SSEClientTransport: jest.fn(),
 }));
 
+jest.mock('@modelcontextprotocol/client/stdio', () => ({
+  StdioClientTransport: jest.fn(() => ({ stderr: null })),
+}));
+
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import {
   findServersUsingVaultEntry,
+  resolveVaultEnvReferences,
   resolveVaultHeaderReferences,
 } from '../../src/services/vaultService.js';
 import { vaultEvents } from '../../src/services/vaultEvents.js';
 import { createTransportFromConfig } from '../../src/services/mcpService.js';
 
 const mockedResolve = jest.mocked(resolveVaultHeaderReferences);
+const mockedEnvResolve = jest.mocked(resolveVaultEnvReferences);
 const reference = 'Bearer {{vault:entry-1/token-1}}';
 
 describe('MCP Service - vault references in server headers', () => {
@@ -136,6 +144,41 @@ describe('MCP Service - vault references in server headers', () => {
       }),
     ).rejects.toThrow(/no longer exists/);
     expect(StreamableHTTPClientTransport).not.toHaveBeenCalled();
+  });
+
+  it('starts a stdio server with the vault values filled into its environment', async () => {
+    mockedEnvResolve.mockImplementation(async (env) => ({
+      ...env,
+      MDB_MCP_CONNECTION_STRING: 'mongodb://app:pw@db/orders',
+    }));
+
+    await createTransportFromConfig('mongodb', {
+      command: 'npx',
+      args: ['-y', 'mongodb-mcp-server'],
+      owner: 'admin',
+      env: { MDB_MCP_CONNECTION_STRING: '{{vault:entry-1/token-1}}', MDB_MCP_READ_ONLY: 'true' },
+    });
+
+    expect(mockedEnvResolve).toHaveBeenCalledWith(
+      expect.objectContaining({ MDB_MCP_CONNECTION_STRING: '{{vault:entry-1/token-1}}' }),
+      'admin',
+    );
+    const options = (StdioClientTransport as unknown as jest.Mock).mock.calls[0][0];
+    expect(options.env).toMatchObject({
+      MDB_MCP_CONNECTION_STRING: 'mongodb://app:pw@db/orders',
+      MDB_MCP_READ_ONLY: 'true',
+    });
+  });
+
+  it('starts a stdio server without vault lookups when its environment has no reference', async () => {
+    await createTransportFromConfig('time', {
+      command: 'npx',
+      args: ['-y', 'time'],
+      owner: 'admin',
+    });
+
+    expect(mockedEnvResolve).not.toHaveBeenCalled();
+    expect(StdioClientTransport).toHaveBeenCalled();
   });
 
   it('looks up the servers to reconnect when a vault token changes', async () => {

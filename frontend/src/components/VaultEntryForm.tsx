@@ -12,6 +12,11 @@ import {
 } from './server-form/FormPrimitives';
 import {
   resizeImageToDataUrl,
+  usesVaultAccountFields,
+  vaultConnectionTemplate,
+  VAULT_CONNECTION_EXAMPLE,
+  VAULT_CONNECTION_SCHEMES,
+  VAULT_CONNECTION_FIELDS,
   VAULT_CREDENTIAL_TYPE_LABEL_KEYS,
   VAULT_CREDENTIAL_TYPES,
   VAULT_SECRET_PLACEHOLDER_KEYS,
@@ -28,6 +33,8 @@ interface CredentialRow {
   secret: string;
   stored: boolean;
   link?: { entryId: string; accountId: string; entryName: string | null };
+  accountKey?: string;
+  prefill?: string;
 }
 
 type TokenRow = CredentialRow & { type: VaultTokenType };
@@ -60,29 +67,29 @@ const typeOptions = (row: CredentialRow): readonly VaultCredentialType[] =>
     : VAULT_CREDENTIAL_TYPES;
 
 const initialRows = (entry?: VaultEntry | null): CredentialRow[] => {
-  const rows: CredentialRow[] = [
-    ...(entry?.accounts ?? []).map(
-      (account): CredentialRow => ({
-        key: nextRowKey(),
-        type: 'password',
-        id: account.id,
-        label: account.username,
-        secret: '',
-        stored: account.hasPassword,
-        link: account.link,
-      }),
-    ),
-    ...(entry?.tokens ?? []).map(
-      (token): CredentialRow => ({
-        key: nextRowKey(),
-        type: token.type,
-        id: token.id,
-        label: token.name,
-        secret: '',
-        stored: true,
-      }),
-    ),
-  ];
+  const accountRows = (entry?.accounts ?? []).map(
+    (account): CredentialRow => ({
+      key: nextRowKey(),
+      type: 'password',
+      id: account.id,
+      label: account.username,
+      secret: '',
+      stored: account.hasPassword,
+      link: account.link,
+    }),
+  );
+  const tokenRows = (entry?.tokens ?? []).map(
+    (token): CredentialRow => ({
+      key: nextRowKey(),
+      type: token.type,
+      id: token.id,
+      label: token.name,
+      secret: '',
+      stored: true,
+      accountKey: accountRows.find((row) => row.id === token.accountId)?.key,
+    }),
+  );
+  const rows = [...accountRows, ...tokenRows];
   return rows.length ? rows : [emptyRow()];
 };
 
@@ -113,6 +120,24 @@ const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
   const updateCredential = (key: string, patch: Partial<CredentialRow>) =>
     setCredentials((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
 
+  const changeType = (row: CredentialRow, type: VaultCredentialType) => {
+    const patch: Partial<CredentialRow> = { type };
+    if (row.prefill && row.secret === row.prefill) {
+      patch.secret = '';
+      patch.prefill = undefined;
+    }
+    if (type === 'connectionString' && !row.stored && !(patch.secret ?? row.secret)) {
+      const template = vaultConnectionTemplate(url);
+      const accounts = credentials.filter(
+        (item) => item.type === 'password' && item.key !== row.key,
+      );
+      patch.secret = template;
+      patch.prefill = template;
+      patch.accountKey = row.accountKey ?? (accounts.length === 1 ? accounts[0].key : undefined);
+    }
+    updateCredential(row.key, patch);
+  };
+
   const handleImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -132,9 +157,23 @@ const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
       setError(t('vault.nameRequired'));
       return;
     }
+    const accountRows = credentials.filter((row) => row.type === 'password');
     const tokenRows = credentials.filter(isTokenRow);
     if (tokenRows.some((row) => !row.stored && row.label.trim() && !row.secret)) {
       setError(t('vault.tokenValueRequired'));
+      return;
+    }
+    const accountIndexOf = (row: CredentialRow) =>
+      row.accountKey ? accountRows.findIndex((item) => item.key === row.accountKey) : -1;
+    if (
+      tokenRows.some(
+        (row) =>
+          row.type === 'connectionString' &&
+          usesVaultAccountFields(row.secret) &&
+          accountIndexOf(row) < 0,
+      )
+    ) {
+      setError(t('vault.connectionAccountRequired'));
       return;
     }
     const payload: VaultEntryInput = {
@@ -145,19 +184,25 @@ const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
       host,
       port,
       image,
-      accounts: credentials
-        .filter((row) => row.type === 'password')
-        .map(({ id, label, secret, link }) =>
-          link
-            ? { id, username: '', link: { entryId: link.entryId, accountId: link.accountId } }
-            : { id, username: label, password: secret || undefined },
-        ),
-      tokens: tokenRows.map(({ id, label, secret, type }) => ({
-        id,
-        name: label,
-        type,
-        token: secret || undefined,
-      })),
+      accounts: accountRows.map(({ id, label, secret, link }) =>
+        link
+          ? { id, username: '', link: { entryId: link.entryId, accountId: link.accountId } }
+          : { id, username: label, password: secret || undefined },
+      ),
+      tokens: tokenRows.map((row) => {
+        const accountIndex = accountIndexOf(row);
+        return {
+          id: row.id,
+          name: row.label,
+          type: row.type,
+          token: row.secret || undefined,
+          ...(row.type === 'connectionString'
+            ? accountIndex >= 0
+              ? { accountIndex }
+              : { accountId: null }
+            : {}),
+        };
+      }),
     };
 
     setIsSubmitting(true);
@@ -374,78 +419,115 @@ const VaultEntryForm: React.FC<VaultEntryFormProps> = ({
                   const labelText =
                     row.type === 'password' ? t('vault.username') : t('vault.credentialName');
                   return (
-                    <div key={row.key} className="flex items-center gap-2">
-                      {row.link ? (
-                        <div
-                          className={`${FORM_CONTROL_CLASS} flex-[2] min-w-0 flex items-center gap-2`}
+                    <div key={row.key} className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        {row.link ? (
+                          <div
+                            className={`${FORM_CONTROL_CLASS} flex-[2] min-w-0 flex items-center gap-2`}
+                          >
+                            <Link2 size={13} className="flex-shrink-0 text-[var(--hub-accent)]" />
+                            <span className="truncate text-[var(--hub-ink)]">
+                              {row.label || t('vault.noUsername')}
+                            </span>
+                            <span className="truncate text-[var(--hub-ink-3)]">
+                              {t('vault.linkedFrom', {
+                                name: row.link.entryName ?? t('vault.linkMissing'),
+                              })}
+                            </span>
+                          </div>
+                        ) : (
+                          <>
+                            <select
+                              value={row.type}
+                              onChange={(event) =>
+                                changeType(row, event.target.value as VaultCredentialType)
+                              }
+                              disabled={options.length < 2}
+                              aria-label={`${t('vault.credentialType')} ${index + 1}`}
+                              className={`${FORM_CONTROL_CLASS} !w-40 flex-shrink-0`}
+                            >
+                              {options.map((type) => (
+                                <option key={type} value={type}>
+                                  {t(VAULT_CREDENTIAL_TYPE_LABEL_KEYS[type])}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              value={row.label}
+                              onChange={(event) =>
+                                updateCredential(row.key, { label: event.target.value })
+                              }
+                              placeholder={labelText}
+                              aria-label={`${labelText} ${index + 1}`}
+                              maxLength={row.type === 'password' ? 255 : 128}
+                              autoComplete="off"
+                              className={`${FORM_CONTROL_CLASS} flex-1 min-w-0`}
+                            />
+                            <PasswordInput
+                              key={`${row.key}-${row.type}`}
+                              defaultVisible={row.type === 'connectionString'}
+                              value={row.secret}
+                              onChange={(event) =>
+                                updateCredential(row.key, { secret: event.target.value })
+                              }
+                              placeholder={
+                                row.stored
+                                  ? t('vault.passwordStored')
+                                  : t(VAULT_SECRET_PLACEHOLDER_KEYS[row.type])
+                              }
+                              aria-label={`${t(VAULT_CREDENTIAL_TYPE_LABEL_KEYS[row.type])} ${index + 1}`}
+                              autoComplete={row.type === 'password' ? 'new-password' : 'off'}
+                              className={
+                                row.type === 'connectionString'
+                                  ? 'flex-[2] min-w-0'
+                                  : 'flex-1 min-w-0'
+                              }
+                            />
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          className="hub-icon-btn sm flex-shrink-0"
+                          onClick={() =>
+                            setCredentials((rows) => rows.filter((item) => item.key !== row.key))
+                          }
+                          aria-label={t('vault.removeAccount')}
+                          title={t('vault.removeAccount')}
                         >
-                          <Link2 size={13} className="flex-shrink-0 text-[var(--hub-accent)]" />
-                          <span className="truncate text-[var(--hub-ink)]">
-                            {row.label || t('vault.noUsername')}
-                          </span>
-                          <span className="truncate text-[var(--hub-ink-3)]">
-                            {t('vault.linkedFrom', {
-                              name: row.link.entryName ?? t('vault.linkMissing'),
-                            })}
-                          </span>
-                        </div>
-                      ) : (
-                        <>
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                      {row.type === 'connectionString' && (
+                        <div className="flex items-start gap-2 pl-[10.5rem] pr-9">
                           <select
-                            value={row.type}
+                            value={row.accountKey ?? ''}
                             onChange={(event) =>
                               updateCredential(row.key, {
-                                type: event.target.value as VaultCredentialType,
+                                accountKey: event.target.value || undefined,
                               })
                             }
-                            disabled={options.length < 2}
-                            aria-label={`${t('vault.credentialType')} ${index + 1}`}
-                            className={`${FORM_CONTROL_CLASS} !w-40 flex-shrink-0`}
+                            aria-label={`${t('vault.connectionAccount')} ${index + 1}`}
+                            className={`${FORM_CONTROL_CLASS} !w-48 flex-shrink-0`}
                           >
-                            {options.map((type) => (
-                              <option key={type} value={type}>
-                                {t(VAULT_CREDENTIAL_TYPE_LABEL_KEYS[type])}
-                              </option>
-                            ))}
+                            <option value="">{t('vault.connectionNoAccount')}</option>
+                            {credentials
+                              .filter((item) => item.type === 'password')
+                              .map((item) => (
+                                <option key={item.key} value={item.key}>
+                                  {item.label || t('vault.noUsername')}
+                                  {item.link?.entryName ? ` · ${item.link.entryName}` : ''}
+                                </option>
+                              ))}
                           </select>
-                          <input
-                            value={row.label}
-                            onChange={(event) =>
-                              updateCredential(row.key, { label: event.target.value })
-                            }
-                            placeholder={labelText}
-                            aria-label={`${labelText} ${index + 1}`}
-                            maxLength={row.type === 'password' ? 255 : 128}
-                            autoComplete="off"
-                            className={`${FORM_CONTROL_CLASS} flex-1 min-w-0`}
-                          />
-                          <PasswordInput
-                            value={row.secret}
-                            onChange={(event) =>
-                              updateCredential(row.key, { secret: event.target.value })
-                            }
-                            placeholder={
-                              row.stored
-                                ? t('vault.passwordStored')
-                                : t(VAULT_SECRET_PLACEHOLDER_KEYS[row.type])
-                            }
-                            aria-label={`${t(VAULT_CREDENTIAL_TYPE_LABEL_KEYS[row.type])} ${index + 1}`}
-                            autoComplete={row.type === 'password' ? 'new-password' : 'off'}
-                            className="flex-1 min-w-0"
-                          />
-                        </>
+                          <p className="text-[11.5px] leading-snug text-[var(--hub-ink-3)] min-w-0">
+                            {t('vault.connectionTemplateHint', {
+                              fields: VAULT_CONNECTION_FIELDS,
+                              example: VAULT_CONNECTION_EXAMPLE,
+                              schemes: VAULT_CONNECTION_SCHEMES,
+                            })}
+                          </p>
+                        </div>
                       )}
-                      <button
-                        type="button"
-                        className="hub-icon-btn sm flex-shrink-0"
-                        onClick={() =>
-                          setCredentials((rows) => rows.filter((item) => item.key !== row.key))
-                        }
-                        aria-label={t('vault.removeAccount')}
-                        title={t('vault.removeAccount')}
-                      >
-                        <Trash2 size={13} />
-                      </button>
                     </div>
                   );
                 })}
