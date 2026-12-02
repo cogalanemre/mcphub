@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+    <link rel="stylesheet" href="prompt.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <strong data-i18n="extensionName"></strong>
+    </header>
+
+    <p id="status" class="status" hidden></p>
+
+    <section id="save-view" hidden>
+      <p id="save-title" class="title"></p>
+      <p id="save-origin" class="origin"></p>
+      <div class="fields">
+        <div id="save-account-row" class="fields">
+          <label for="save-account" data-i18n="saveAccountLabel"></label>
+          <select id="save-account"></select>
+        </div>
+        <div id="save-username-row" class="fields">
+          <label for="save-username" data-i18n="usernameLabel"></label>
+          <input id="save-username" type="text" spellcheck="false" autocomplete="off" />
+        </div>
+        <div id="save-target-row" class="fields">
+          <label for="save-target" data-i18n="saveTargetLabel"></label>
+          <select id="save-target"></select>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="save-confirm" type="button"></button>
+        <button id="save-dismiss" type="button" class="link" data-i18n="notNow"></button>
+      </div>
+    </section>
+
+    <script src="prompt.js"></script>
+  </body>
+</html>

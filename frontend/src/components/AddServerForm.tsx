@@ -16,12 +16,14 @@ interface AddServerFormProps {
    */
   duplicateSource?: Server | null;
   onDuplicateCancel?: () => void;
+  defaultTags?: string[];
 }
 
 const AddServerForm = ({
   onAdd,
   duplicateSource = null,
   onDuplicateCancel,
+  defaultTags,
 }: AddServerFormProps) => {
   const { t } = useTranslation();
   const { nameSeparator } = useRuntimeSettings();
@@ -156,6 +158,7 @@ const AddServerForm = ({
             onSubmit={handleSubmit}
             onCancel={closeModal}
             initialData={duplicatePrefill}
+            defaultTags={defaultTags}
             mode="create"
             shareCandidatesFrom={duplicateSource?.name}
             modalTitle={

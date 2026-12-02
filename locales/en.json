@@ -178,8 +178,6 @@
     "tags": "Tags",
     "tagsPlaceholder": "Add a tag and press Enter",
     "removeTag": "Remove tag {{tag}}",
-    "tagFilter": "Filter by tag",
-    "allTags": "All tags",
     "searchPlaceholder": "Search by name, note, tag, or tool",
     "url": "Server URL",
     "apiKey": "API Key",

@@ -15,14 +15,14 @@ import {
 import type { VaultEntry, VaultSecrets } from '@/types';
 import { revealVaultSecrets } from '@/services/vaultService';
 import { copyText } from '@/utils/clipboard';
+import { rankTags } from '@/utils/tags';
 import {
-  rankVaultTags,
   VAULT_CREDENTIAL_TYPE_LABEL_KEYS,
   vaultBrowsableUrl,
   vaultEndpoint,
 } from '@/utils/vaultFilters';
 import VaultAvatar from './VaultAvatar';
-import VaultTagChip from './VaultTagChip';
+import TagChip from './TagChip';
 
 const MASK = '••••••••••';
 
@@ -235,8 +235,8 @@ const VaultEntryCard: React.FC<VaultEntryCardProps> = ({
           )}
           {entry.tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5" style={{ marginTop: 4 }}>
-              {rankVaultTags(entry.tags, tagRank).map((tag) => (
-                <VaultTagChip
+              {rankTags(entry.tags, tagRank).map((tag) => (
+                <TagChip
                   key={tag}
                   tag={tag}
                   onClick={(event) => {

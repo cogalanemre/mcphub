@@ -1,5 +1,6 @@
 import type { ServerConfig } from '../types';
-import { normalizeTags, SERVER_TAG_MAX_LENGTH } from './serverTags';
+import { SERVER_TAG_MAX_LENGTH } from './serverTags';
+import { normalizeTags } from './tags';
 
 export interface ImportJsonFormat {
   mcpServers: Record<string, ServerConfig>;

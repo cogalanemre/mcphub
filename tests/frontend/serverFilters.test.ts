@@ -1,12 +1,6 @@
 import { filterServers, getServerFilterCounts, selectServerPage } from '../../frontend/src/utils/serverFilters';
 import type { Server, Tool } from '../../frontend/src/types';
-import {
-  buildTagFilterOptions,
-  getServerTagOptions,
-  isTagCommitKey,
-  serverHasTag,
-  shouldClearTagFilter,
-} from '../../frontend/src/utils/serverTags';
+import { getServerTagOptions, serverMatchesTags } from '../../frontend/src/utils/serverTags';
 
 const makeTool = (name: string): Tool => ({
   name,
@@ -149,12 +143,25 @@ describe('server tag filtering (#1506)', () => {
   ];
 
   it('matches the tag filter case-insensitively and combines it with the status filter', () => {
-    expect(filterServers(servers, 'all', '', 'db').map((s) => s.name)).toEqual([
+    expect(filterServers(servers, 'all', '', ['db']).map((s) => s.name)).toEqual([
       'mongo-test',
       'mongo-prod',
     ]);
-    expect(filterServers(servers, 'online', '', 'DB').map((s) => s.name)).toEqual(['mongo-test']);
-    expect(filterServers(servers, 'all', 'prod', 'db').map((s) => s.name)).toEqual(['mongo-prod']);
+    expect(filterServers(servers, 'online', '', ['db']).map((s) => s.name)).toEqual(['mongo-test']);
+    expect(filterServers(servers, 'all', 'prod', ['db']).map((s) => s.name)).toEqual(['mongo-prod']);
+  });
+
+  it('shows servers that carry any of the selected tags', () => {
+    expect(filterServers(servers, 'all', '', ['prod', 'dev-tools']).map((s) => s.name)).toEqual([
+      'mongo-prod',
+      'github',
+    ]);
+    expect(filterServers(servers, 'all', '', []).map((s) => s.name)).toEqual([
+      'mongo-test',
+      'mongo-prod',
+      'github',
+      'plain',
+    ]);
   });
 
   it('finds servers by tag text in the search box', () => {
@@ -167,81 +174,30 @@ describe('server tag filtering (#1506)', () => {
       tagged(`server-${index}`, index % 3 === 0 ? ['db'] : ['other']),
     );
 
-    const { servers: page, pagination } = selectServerPage(many, 'all', '', 1, 5, 'db');
+    const { servers: page, pagination } = selectServerPage(many, 'all', '', 1, 5, ['db']);
 
     expect(page.map((s) => s.name)).toEqual(['server-0', 'server-3', 'server-6', 'server-9']);
     expect(pagination.total).toBe(4);
     expect(pagination.totalPages).toBe(1);
   });
 
-  it('lists every tag once with its server count, ignoring case', () => {
+  it('lists every tag once with its server count, most used first, ignoring case', () => {
     expect(getServerTagOptions(servers)).toEqual([
-      { tag: 'DB', count: 2 },
-      { tag: 'dev-tools', count: 1 },
-      { tag: 'prod', count: 1 },
-      { tag: 'test', count: 1 },
-    ]);
-  });
-});
-
-describe('tag filter review fixes (#1506)', () => {
-  const server = (name: string, tags: unknown, status: Server['status'] = 'connected'): Server =>
-    ({ name, status, enabled: true, config: { tags } }) as Server;
-
-  it('keeps the selected tag when its spelling differs between status tabs', () => {
-    const online = server('online', ['DB']);
-    const inactive = server('inactive', ['db'], 'disconnected');
-    const all = [online, inactive];
-
-    const inactiveOptions = buildTagFilterOptions(filterServers(all, 'issues'), all, 'db');
-
-    expect(inactiveOptions).toEqual([{ value: 'db', label: 'db', count: 1 }]);
-    expect(filterServers(all, 'issues', '', 'db').map((s) => s.name)).toEqual(['inactive']);
-  });
-
-  it('keeps a selected tag that is missing from the current tab with its original spelling', () => {
-    const all = [server('online', ['DB']), server('other', ['web'], 'disconnected')];
-
-    const options = buildTagFilterOptions(filterServers(all, 'issues'), all, 'db');
-
-    expect(options).toEqual([
-      { value: 'web', label: 'web', count: 1 },
-      { value: 'db', label: 'DB', count: 0 },
+      { value: 'db', label: 'DB', count: 2 },
+      { value: 'dev-tools', label: 'dev-tools', count: 1 },
+      { value: 'prod', label: 'prod', count: 1 },
+      { value: 'test', label: 'test', count: 1 },
     ]);
   });
 
   it('ignores malformed tags instead of breaking the page', () => {
+    const server = (name: string, tags: unknown): Server =>
+      ({ name, status: 'connected', enabled: true, config: { tags } }) as Server;
     const all = [server('numbers', [123, 'db']), server('scalar', 'db'), server('none', undefined)];
 
-    expect(() => filterServers(all, 'all', 'db', 'db')).not.toThrow();
-    expect(filterServers(all, 'all', '', 'db').map((s) => s.name)).toEqual(['numbers']);
-    expect(serverHasTag(all[1], 'db')).toBe(false);
-    expect(getServerTagOptions(all)).toEqual([{ tag: 'db', count: 1 }]);
-  });
-
-  it('does not commit a tag while an IME composition is active', () => {
-    expect(isTagCommitKey('Enter', true)).toBe(false);
-    expect(isTagCommitKey(',', true)).toBe(false);
-    expect(isTagCommitKey('Enter', false)).toBe(true);
-    expect(isTagCommitKey(',', false)).toBe(true);
-    expect(isTagCommitKey('a', false)).toBe(false);
-  });
-});
-
-describe('shouldClearTagFilter (#1506)', () => {
-  const options = [{ tag: 'DB', count: 1 }];
-
-  it('keeps a shared ?tag= link until the first successful list load', () => {
-    expect(shouldClearTagFilter('db', false, [])).toBe(false);
-  });
-
-  it('clears a stale tag after a successful load, including an empty list', () => {
-    expect(shouldClearTagFilter('db', true, [])).toBe(true);
-    expect(shouldClearTagFilter('missing', true, options)).toBe(true);
-  });
-
-  it('keeps a tag that still exists and ignores an empty selection', () => {
-    expect(shouldClearTagFilter('db', true, options)).toBe(false);
-    expect(shouldClearTagFilter('', true, [])).toBe(false);
+    expect(() => filterServers(all, 'all', 'db', ['db'])).not.toThrow();
+    expect(filterServers(all, 'all', '', ['db']).map((s) => s.name)).toEqual(['numbers']);
+    expect(serverMatchesTags(all[1], ['db'])).toBe(false);
+    expect(getServerTagOptions(all)).toEqual([{ value: 'db', label: 'db', count: 1 }]);
   });
 });

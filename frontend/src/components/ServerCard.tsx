@@ -37,6 +37,8 @@ import { useRuntimeSettings, useSettingsActions } from '@/hooks/useSettingsData'
 import { useAuth } from '@/contexts/AuthContext';
 import { canManageServer } from '@/utils/serverPermissions';
 import { getServerTagList } from '@/utils/serverTags';
+import { rankTags } from '@/utils/tags';
+import TagChip from '@/components/TagChip';
 import {
   getServerVisibilityDisplay,
   getServerVisibilityOptions,
@@ -56,6 +58,8 @@ interface ServerCardProps {
   onReload?: (server: Server) => Promise<boolean>;
   onReinstall?: (server: Server) => Promise<boolean>;
   onOAuthDisconnect?: (server: Server) => Promise<boolean>;
+  tagRank: ReadonlyMap<string, number>;
+  onTagClick: (tag: string) => void;
 }
 
 type CapabilityTabKey = 'tools' | 'prompts' | 'resources';
@@ -156,6 +160,8 @@ const ServerCard = ({
   onReload,
   onReinstall,
   onOAuthDisconnect,
+  tagRank,
+  onTagClick,
 }: ServerCardProps) => {
   const { t } = useTranslation();
   const { showToast } = useToast();
@@ -635,11 +641,16 @@ const ServerCard = ({
                 </div>
               )}
               {getServerTagList(server).length > 0 && (
-                <div className="flex flex-wrap gap-1" style={{ marginTop: 3 }}>
-                  {getServerTagList(server).map((tag) => (
-                    <span key={tag} className="hub-tag text-[11px]">
-                      {tag}
-                    </span>
+                <div className="flex flex-wrap gap-1.5" style={{ marginTop: 4 }}>
+                  {rankTags(getServerTagList(server), tagRank).map((tag) => (
+                    <TagChip
+                      key={tag}
+                      tag={tag}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onTagClick(tag);
+                      }}
+                    />
                   ))}
                 </div>
               )}

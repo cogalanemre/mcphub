@@ -1,20 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
 import { AlertCircle, Plus, RefreshCw, Search, X } from 'lucide-react';
 import type { VaultEntry } from '@/types';
 import VaultEntryCard from '@/components/VaultEntryCard';
 import VaultEntryForm from '@/components/VaultEntryForm';
-import VaultTagChip from '@/components/VaultTagChip';
+import TagFilterBar from '@/components/TagFilterBar';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/contexts/ToastContext';
+import { useTagFilterParams } from '@/hooks/useTagFilterParams';
 import { deleteVaultEntry, listVaultEntries, setVaultEntryStarred } from '@/services/vaultService';
-import {
-  filterVaultEntries,
-  getVaultTagOptions,
-  sortVaultEntries,
-  vaultTagKey,
-} from '@/utils/vaultFilters';
+import { tagLabels, tagRankMap } from '@/utils/tags';
+import { filterVaultEntries, getVaultTagOptions, sortVaultEntries } from '@/utils/vaultFilters';
 
 const VaultPage: React.FC = () => {
   const { t } = useTranslation();
@@ -27,33 +23,7 @@ const VaultPage: React.FC = () => {
   const [editing, setEditing] = useState<VaultEntry | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [deleting, setDeleting] = useState<VaultEntry | null>(null);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tagParams = searchParams.getAll('tag').join('\n');
-  const selectedTags = useMemo(
-    () => Array.from(new Set(tagParams.split('\n').map(vaultTagKey).filter(Boolean))),
-    [tagParams],
-  );
-
-  const setSelectedTags = useCallback(
-    (tags: string[]) =>
-      setSearchParams(
-        (previous) => {
-          const next = new URLSearchParams(previous);
-          next.delete('tag');
-          for (const value of tags) next.append('tag', value);
-          return next;
-        },
-        { replace: true },
-      ),
-    [setSearchParams],
-  );
-
-  const toggleTag = (value: string) =>
-    setSelectedTags(
-      selectedTags.includes(value)
-        ? selectedTags.filter((item) => item !== value)
-        : [...selectedTags, value],
-    );
+  const { selectedTags, setSelectedTags, toggleTag, addTag } = useTagFilterParams();
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -73,19 +43,7 @@ const VaultPage: React.FC = () => {
   }, [load]);
 
   const tagOptions = useMemo(() => getVaultTagOptions(entries), [entries]);
-  const tagRank = useMemo(
-    () => new Map(tagOptions.map((option, index) => [option.value, index])),
-    [tagOptions],
-  );
-  const tagChips = useMemo(
-    () => [
-      ...tagOptions,
-      ...selectedTags
-        .filter((value) => !tagOptions.some((option) => option.value === value))
-        .map((value) => ({ value, label: value, count: 0 })),
-    ],
-    [tagOptions, selectedTags],
-  );
+  const tagRank = useMemo(() => tagRankMap(tagOptions), [tagOptions]);
   const visible = useMemo(
     () => sortVaultEntries(filterVaultEntries(entries, { tags: selectedTags, search })),
     [entries, selectedTags, search],
@@ -164,28 +122,12 @@ const VaultPage: React.FC = () => {
         </div>
       </div>
 
-      {tagChips.length > 0 && (
-        <div
-          role="group"
-          aria-label={t('vault.tags')}
-          className="flex flex-wrap items-center gap-2 mb-4"
-        >
-          {tagChips.map(({ value, label, count }) => {
-            const selected = selectedTags.includes(value);
-            return (
-              <VaultTagChip
-                key={value}
-                tag={label}
-                count={count}
-                size="md"
-                selected={selected}
-                dimmed={selectedTags.length > 0 && !selected}
-                onClick={() => toggleTag(value)}
-              />
-            );
-          })}
-        </div>
-      )}
+      <TagFilterBar
+        options={tagOptions}
+        selected={selectedTags}
+        onToggle={toggleTag}
+        ariaLabel={t('vault.tags')}
+      />
 
       {error && (
         <div
@@ -266,10 +208,7 @@ const VaultPage: React.FC = () => {
               focusNonce={focus?.entryId === entry.id ? focus.nonce : undefined}
               onOpenEntry={openEntry}
               onFocused={clearFocus}
-              onTagClick={(value) => {
-                const key = vaultTagKey(value);
-                if (!selectedTags.includes(key)) setSelectedTags([...selectedTags, key]);
-              }}
+              onTagClick={addTag}
             />
           ))}
         </div>
@@ -279,9 +218,7 @@ const VaultPage: React.FC = () => {
         <VaultEntryForm
           key={editing?.id ?? 'new'}
           entry={editing}
-          defaultTags={selectedTags.map(
-            (value) => tagOptions.find((option) => option.value === value)?.label ?? value,
-          )}
+          defaultTags={tagLabels(selectedTags, tagOptions)}
           tagSuggestions={tagOptions.map((option) => option.label)}
           linkableEntries={entries}
           onSaved={handleSaved}

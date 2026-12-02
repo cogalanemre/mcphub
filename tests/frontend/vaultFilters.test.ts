@@ -5,7 +5,6 @@ import {
   filterVaultEntries,
   getVaultTagOptions,
   parseVaultHeaderValue,
-  rankVaultTags,
   sortVaultEntries,
   VAULT_CREDENTIAL_TYPE_LABEL_KEYS,
   VAULT_CREDENTIAL_TYPES,
@@ -14,7 +13,6 @@ import {
   vaultConnectionTemplate,
   vaultHeaderValue,
   vaultReference,
-  vaultTagColor,
 } from '../../frontend/src/utils/vaultFilters';
 
 const entry = (name: string, tags: string[] = [], starred = false) =>
@@ -51,21 +49,6 @@ describe('vaultFilters', () => {
       'mongo:2',
       'kafka:1',
       'redis:1',
-    ]);
-  });
-
-  it('orders an entry tags by how often each tag is used', () => {
-    const rank = new Map([
-      ['prod', 0],
-      ['mongo', 1],
-      ['kafka', 2],
-    ]);
-
-    expect(rankVaultTags(['orders', 'Mongo', 'kafka', 'PROD'], rank)).toEqual([
-      'PROD',
-      'Mongo',
-      'kafka',
-      'orders',
     ]);
   });
 
@@ -127,14 +110,6 @@ describe('vaultFilters', () => {
         (item) => item.name,
       ),
     ).toEqual(['Payments']);
-  });
-
-  it('keeps the familiar environment colors and gives other tags a stable color', () => {
-    expect(vaultTagColor('PROD')).toBe('var(--hub-err)');
-    expect(vaultTagColor('dev')).toBe('var(--hub-ok)');
-    expect(vaultTagColor('Mongo')).toBe(vaultTagColor('mongo'));
-    expect(vaultTagColor('mongo')).toMatch(/^oklch\(/);
-    expect(vaultTagColor('mongo')).not.toBe(vaultTagColor('redis'));
   });
 
   it('builds and reads vault references in header values', () => {

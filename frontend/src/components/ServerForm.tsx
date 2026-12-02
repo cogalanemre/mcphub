@@ -10,7 +10,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useServerContext } from '../contexts/ServerContext';
-import { getServerTagOptions, normalizeTags } from '../utils/serverTags';
+import { getServerTagOptions } from '../utils/serverTags';
+import { normalizeTags } from '../utils/tags';
 import { getServerConfigPermissionError } from '../utils/serverPermissions.js';
 import type { Server, EnvVar, ServerFormData, OpenApiToolStats } from '@/types';
 import { apiGet, apiPost } from '../utils/fetchInterceptor';
@@ -67,6 +68,7 @@ interface ServerFormProps {
    * points it at the source server because the copy does not exist yet (#1187).
    */
   shareCandidatesFrom?: string | null;
+  defaultTags?: string[];
 }
 
 const ServerForm = ({
@@ -79,6 +81,7 @@ const ServerForm = ({
   isSubmitting: externalSubmitting = false,
   mode,
   shareCandidatesFrom = null,
+  defaultTags,
 }: ServerFormProps) => {
   const { t } = useTranslation();
   const { auth } = useAuth();
@@ -88,7 +91,7 @@ const ServerForm = ({
   const contentRef = useRef<HTMLDivElement>(null);
 
   const tagSuggestions = useMemo(
-    () => getServerTagOptions(allServers).map((option) => option.tag),
+    () => getServerTagOptions(allServers).map((option) => option.label),
     [allServers],
   );
 
@@ -156,7 +159,7 @@ const ServerForm = ({
   const [formData, setFormData] = useState<ServerFormData>({
     name: (initialData && initialData.name) || '',
     description: (initialData && initialData.config && initialData.config.description) || '',
-    tags: normalizeTags(initialData?.config?.tags),
+    tags: normalizeTags(initialData ? initialData.config?.tags : defaultTags),
     url: (initialData && initialData.config && initialData.config.url) || '',
     command: (initialData && initialData.config && initialData.config.command) || '',
     arguments: '',

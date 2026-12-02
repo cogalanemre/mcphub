@@ -1,5 +1,5 @@
 import type { EnvVar, ServerConfig, ServerFormData } from '../types';
-import { normalizeTags } from './serverTags';
+import { normalizeTags } from './tags';
 
 type ServerType = NonNullable<ServerConfig['type']>;
 

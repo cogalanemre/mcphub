@@ -178,8 +178,6 @@
     "tags": "Etiquetas",
     "tagsPlaceholder": "Añade una etiqueta y pulsa Intro",
     "removeTag": "Quitar etiqueta {{tag}}",
-    "tagFilter": "Filtrar por etiqueta",
-    "allTags": "Todas las etiquetas",
     "searchPlaceholder": "Buscar por nombre, nota, etiqueta o herramienta",
     "url": "URL del servidor",
     "apiKey": "Clave de API",

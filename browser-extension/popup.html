@@ -1,0 +1,84 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <strong data-i18n="extensionName"></strong>
+      <span id="hub-host" class="muted"></span>
+    </header>
+
+    <p id="status" class="status" hidden></p>
+
+    <section id="setup-view" hidden>
+      <form id="setup-form">
+        <label for="hub-url" data-i18n="hubUrlLabel"></label>
+        <input
+          id="hub-url"
+          type="url"
+          required
+          spellcheck="false"
+          autocomplete="url"
+          placeholder="https://mcphub.example.com"
+        />
+        <p class="muted" data-i18n="setupHint"></p>
+        <p class="muted" data-i18n="setupPermissionHint"></p>
+        <button type="submit" data-i18n="save"></button>
+      </form>
+    </section>
+
+    <section id="connect-view" hidden>
+      <p data-i18n="connectHint"></p>
+      <div class="actions">
+        <button id="connect" type="button" data-i18n="connect"></button>
+        <button id="change-hub" type="button" class="link" data-i18n="changeHub"></button>
+      </div>
+    </section>
+
+    <section id="main-view" hidden>
+      <p id="page-origin" class="origin"></p>
+      <p id="insecure-warning" class="warning" data-i18n="insecurePage" hidden></p>
+      <ul id="matches" class="matches"></ul>
+      <p id="empty" class="muted" hidden></p>
+      <div id="site-access" class="notice" hidden>
+        <p data-i18n="siteAccessHint"></p>
+        <button id="grant-site-access" type="button" data-i18n="grantSiteAccess"></button>
+      </div>
+      <label id="auto-open-row" class="toggle" hidden>
+        <input id="auto-open" type="checkbox" />
+        <span data-i18n="autoOpen"></span>
+      </label>
+      <div class="actions">
+        <button id="main-change-hub" type="button" class="link" data-i18n="changeHub"></button>
+        <button id="disconnect" type="button" class="link" data-i18n="disconnect"></button>
+      </div>
+    </section>
+
+    <section id="save-view" hidden>
+      <p id="save-title" class="title"></p>
+      <p id="save-origin" class="origin"></p>
+      <div class="fields">
+        <div id="save-account-row" class="fields">
+          <label for="save-account" data-i18n="saveAccountLabel"></label>
+          <select id="save-account"></select>
+        </div>
+        <div id="save-username-row" class="fields">
+          <label for="save-username" data-i18n="usernameLabel"></label>
+          <input id="save-username" type="text" spellcheck="false" autocomplete="off" />
+        </div>
+        <div id="save-target-row" class="fields">
+          <label for="save-target" data-i18n="saveTargetLabel"></label>
+          <select id="save-target"></select>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="save-confirm" type="button"></button>
+        <button id="save-dismiss" type="button" class="link" data-i18n="notNow"></button>
+      </div>
+    </section>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

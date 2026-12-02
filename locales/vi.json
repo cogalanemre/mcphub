@@ -178,8 +178,6 @@
     "tags": "Thẻ",
     "tagsPlaceholder": "Nhập thẻ rồi nhấn Enter",
     "removeTag": "Xóa thẻ {{tag}}",
-    "tagFilter": "Lọc theo thẻ",
-    "allTags": "Tất cả thẻ",
     "searchPlaceholder": "Tìm theo tên, ghi chú, thẻ hoặc công cụ",
     "url": "URL máy chủ",
     "apiKey": "Khóa API",

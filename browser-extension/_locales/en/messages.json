@@ -1,0 +1,172 @@
+{
+  "extensionName": {
+    "message": "MCPHub Vault"
+  },
+  "extensionDescription": {
+    "message": "Fill sign-in forms from your MCPHub vault."
+  },
+  "hubUrlLabel": {
+    "message": "MCPHub address"
+  },
+  "setupHint": {
+    "message": "Use https. Plain http is allowed only for localhost."
+  },
+  "setupPermissionHint": {
+    "message": "Saving asks Chrome for access to all sites so the extension can recognize sign-in pages and offer to save new sign-ins. Nothing is sent to MCPHub until you confirm."
+  },
+  "save": {
+    "message": "Save"
+  },
+  "connectHint": {
+    "message": "Sign in to the MCPHub dashboard with your password or passkey, then connect."
+  },
+  "connect": {
+    "message": "Connect"
+  },
+  "changeHub": {
+    "message": "Change address"
+  },
+  "disconnect": {
+    "message": "Disconnect"
+  },
+  "insecurePage": {
+    "message": "This page uses plain http. A password you submit here travels unencrypted."
+  },
+  "siteAccessHint": {
+    "message": "Allow access to all sites so the extension can recognize sign-in pages and offer to save new sign-ins."
+  },
+  "grantSiteAccess": {
+    "message": "Allow all sites"
+  },
+  "autoOpen": {
+    "message": "Open automatically on sign-in pages"
+  },
+  "pageUnsupported": {
+    "message": "This page cannot be filled."
+  },
+  "noMatches": {
+    "message": "No vault entry matches this page."
+  },
+  "noUsername": {
+    "message": "(no username)"
+  },
+  "fill": {
+    "message": "Fill"
+  },
+  "loading": {
+    "message": "Loading…"
+  },
+  "statusNoFields": {
+    "message": "No sign-in field was found on this page."
+  },
+  "statusOriginChanged": {
+    "message": "The page changed before filling. Open this window again."
+  },
+  "statusInsecureAction": {
+    "message": "Not filled: this secure page would send the password over plain http."
+  },
+  "statusForeignAction": {
+    "message": "Filled. Check before signing in: this form submits to $TARGET$.",
+    "placeholders": {
+      "target": {
+        "content": "$1"
+      }
+    }
+  },
+  "errorFill": {
+    "message": "Could not fill this page."
+  },
+  "errorHubInvalid": {
+    "message": "Enter a full address, for example https://mcphub.example.com."
+  },
+  "errorHubInsecure": {
+    "message": "Use https. Plain http is allowed only for localhost."
+  },
+  "errorPermission": {
+    "message": "Allow site access to continue."
+  },
+  "errorSessionExpired": {
+    "message": "Your MCPHub session expired. Sign in to the dashboard again, then connect."
+  },
+  "errorRequest": {
+    "message": "Request failed: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "savePromptUpdate": {
+    "message": "Update the password for $USERNAME$ in $ENTRY$?",
+    "placeholders": {
+      "username": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "savePromptSeparate": {
+    "message": "$USERNAME$ in $ENTRY$ is a linked account. Save this password as a separate account in $ENTRY$? The linked account stays unchanged.",
+    "placeholders": {
+      "username": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "savePromptLink": {
+    "message": "Link the selected vault account into $ENTRY$?",
+    "placeholders": {
+      "entry": {
+        "content": "$1"
+      }
+    }
+  },
+  "savePromptAdd": {
+    "message": "Save this sign-in to your vault?"
+  },
+  "usernameLabel": {
+    "message": "Username"
+  },
+  "saveAccountLabel": {
+    "message": "Account"
+  },
+  "capturedAccountOption": {
+    "message": "This sign-in ($USERNAME$)",
+    "placeholders": {
+      "username": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveTargetLabel": {
+    "message": "Save to"
+  },
+  "newEntryOption": {
+    "message": "New entry ($HOST$)",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "update": {
+    "message": "Update"
+  },
+  "link": {
+    "message": "Link"
+  },
+  "notNow": {
+    "message": "Not now"
+  },
+  "statusSaved": {
+    "message": "Saved to your vault."
+  },
+  "errorSaveStale": {
+    "message": "The vault entry changed meanwhile. Check it in the dashboard."
+  }
+}

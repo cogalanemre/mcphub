@@ -1,6 +1,6 @@
-import React, { useCallback, useMemo, useState, useEffect, useRef } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Plus, RefreshCw, Search, Upload, FileCode, AlertCircle, X } from 'lucide-react';
 import { Server } from '@/types';
 import ServerCard from '@/components/ServerCard';
@@ -8,24 +8,16 @@ import AddServerForm from '@/components/AddServerForm';
 import EditServerForm from '@/components/EditServerForm';
 import McpbUploadForm from '@/components/McpbUploadForm';
 import JSONImportForm from '@/components/JSONImportForm';
+import TagFilterBar from '@/components/TagFilterBar';
 import Pagination from '@/components/ui/Pagination';
 import { useServerData } from '@/hooks/useServerData';
+import { useTagFilterParams } from '@/hooks/useTagFilterParams';
 import { serverCostRevision } from '@/utils/costRevision';
 import { useCostData } from '@/hooks/useCostData';
-import {
-  filterServers,
-  selectServerPage,
-  getServerFilterCounts,
-  type ServerFilter,
-} from '@/utils/serverFilters';
+import { selectServerPage, getServerFilterCounts, type ServerFilter } from '@/utils/serverFilters';
 import { resolveDuplicateResponse } from '@/utils/serverDuplicate';
-import {
-  buildTagFilterOptions,
-  getServerTagOptions,
-  serverHasTag,
-  shouldClearTagFilter,
-  tagKey,
-} from '@/utils/serverTags';
+import { getServerTagOptions, serverMatchesTags } from '@/utils/serverTags';
+import { tagLabels, tagRankMap } from '@/utils/tags';
 
 const ServersPage: React.FC = () => {
   const { t } = useTranslation();
@@ -36,7 +28,6 @@ const ServersPage: React.FC = () => {
     error,
     setError,
     isLoading,
-    hasLoadedServers,
     currentPage,
     serversPerPage,
     setCurrentPage,
@@ -62,50 +53,27 @@ const ServersPage: React.FC = () => {
   const [showJsonImport, setShowJsonImport] = useState(false);
   const [filter, setFilter] = useState<ServerFilter>('all');
   const [search, setSearch] = useState('');
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tagFilter = tagKey(searchParams.get('tag') ?? '');
-  const setTagFilter = useCallback(
-    (value: string) =>
-      setSearchParams(
-        (previous) => {
-          const next = new URLSearchParams(previous);
-          if (value) {
-            next.set('tag', value);
-          } else {
-            next.delete('tag');
-          }
-          return next;
-        },
-        { replace: true },
-      ),
-    [setSearchParams],
-  );
+  const { selectedTags, toggleTag, addTag } = useTagFilterParams();
 
   const counts = useMemo(() => getServerFilterCounts(allServers), [allServers]);
   const tabCounts = useMemo(
     () =>
-      tagFilter
-        ? getServerFilterCounts(allServers.filter((server) => serverHasTag(server, tagFilter)))
+      selectedTags.length > 0
+        ? getServerFilterCounts(
+            allServers.filter((server) => serverMatchesTags(server, selectedTags)),
+          )
         : counts,
-    [allServers, tagFilter, counts],
+    [allServers, selectedTags, counts],
   );
-  const tagOptions = useMemo(
-    () => buildTagFilterOptions(filterServers(allServers, filter), allServers, tagFilter),
-    [allServers, filter, tagFilter],
-  );
-  const allTagOptions = useMemo(() => getServerTagOptions(allServers), [allServers]);
-
-  useEffect(() => {
-    if (shouldClearTagFilter(tagFilter, hasLoadedServers, allTagOptions)) {
-      setTagFilter('');
-    }
-  }, [hasLoadedServers, allTagOptions, tagFilter, setTagFilter]);
+  const tagOptions = useMemo(() => getServerTagOptions(allServers), [allServers]);
+  const tagRank = useMemo(() => tagRankMap(tagOptions), [tagOptions]);
+  const defaultTags = useMemo(() => tagLabels(selectedTags, tagOptions), [selectedTags, tagOptions]);
 
   // Filter against the full list and paginate the filtered result client-side,
   // so status filters reach servers that live on other pagination pages.
   const { servers: visibleServers, pagination: clientPagination } = useMemo(
-    () => selectServerPage(allServers, filter, search, currentPage, serversPerPage, tagFilter),
-    [allServers, filter, search, currentPage, serversPerPage, tagFilter],
+    () => selectServerPage(allServers, filter, search, currentPage, serversPerPage, selectedTags),
+    [allServers, filter, search, currentPage, serversPerPage, selectedTags],
   );
 
   // Sync currentPage when client-side pagination clamps it (filter/search narrows results).
@@ -233,9 +201,17 @@ const ServersPage: React.FC = () => {
             onAdd={handleServerAdd}
             duplicateSource={duplicateServer}
             onDuplicateCancel={() => setDuplicateServer(null)}
+            defaultTags={defaultTags}
           />
         </div>
       </div>
+
+      <TagFilterBar
+        options={tagOptions}
+        selected={selectedTags}
+        onToggle={toggleTag}
+        ariaLabel={t('server.tags')}
+      />
 
       {error && (
         <div
@@ -295,28 +271,6 @@ const ServersPage: React.FC = () => {
           ))}
         </div>
 
-        {allTagOptions.length > 0 && (
-          <select
-            value={tagFilter}
-            onChange={(e) => setTagFilter(e.target.value)}
-            aria-label={t('server.tagFilter')}
-            className="hub-card px-2 text-[12px] outline-none"
-            style={{
-              height: 30,
-              maxWidth: 200,
-              background: 'var(--hub-surface)',
-              color: tagFilter ? 'var(--hub-ink)' : 'var(--hub-ink-3)',
-            }}
-          >
-            <option value="">{t('server.allTags')}</option>
-            {tagOptions.map(({ value, label, count }) => (
-              <option key={value} value={value}>
-                {label} ({count})
-              </option>
-            ))}
-          </select>
-        )}
-
         <div
           className="hub-card flex items-center gap-2 px-2.5 flex-1"
           style={{ height: 30, background: 'var(--hub-surface)', maxWidth: 360 }}
@@ -371,6 +325,8 @@ const ServersPage: React.FC = () => {
                 onReload={handleServerReload}
                 onReinstall={handleServerReinstall}
                 onOAuthDisconnect={handleServerOAuthDisconnect}
+                tagRank={tagRank}
+                onTagClick={addTag}
               />
             ))}
           </div>

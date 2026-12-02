@@ -1,4 +1,5 @@
 import type { VaultCredentialType, VaultEntry, VaultTokenType } from '../types';
+import { getTagOptions, matchesAnyTag, type TagOption } from './tags';
 
 export const VAULT_IMAGE_SIZE = 128;
 
@@ -40,53 +41,8 @@ export const vaultConnectionTemplate = (url?: string | null): string => {
   return `${scheme}://{{username}}:{{password}}@{{host}}:{{port}}`;
 };
 
-const FIXED_TAG_COLORS: Record<string, string> = {
-  prod: 'var(--hub-err)',
-  uat: 'var(--hub-warn)',
-  test: 'var(--hub-accent)',
-  dev: 'var(--hub-ok)',
-};
-
-export const vaultTagKey = (tag: string): string => tag.trim().toLowerCase();
-
-export const vaultTagColor = (tag: string): string => {
-  const key = vaultTagKey(tag);
-  const fixed = FIXED_TAG_COLORS[key];
-  if (fixed) return fixed;
-  let hash = 2166136261;
-  for (const char of key) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
-  return `oklch(0.7 0.14 ${hash % 360})`;
-};
-
-export interface VaultTagOption {
-  value: string;
-  label: string;
-  count: number;
-}
-
-export const getVaultTagOptions = (entries: readonly VaultEntry[]): VaultTagOption[] => {
-  const options = new Map<string, VaultTagOption>();
-  for (const entry of entries) {
-    for (const tag of entry.tags) {
-      const key = vaultTagKey(tag);
-      const existing = options.get(key);
-      if (existing) existing.count += 1;
-      else options.set(key, { value: key, label: tag, count: 1 });
-    }
-  }
-  return Array.from(options.values()).sort(
-    (a, b) =>
-      b.count - a.count || a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }),
-  );
-};
-
-export const rankVaultTags = (
-  tags: readonly string[],
-  rank: ReadonlyMap<string, number>,
-): string[] =>
-  [...tags].sort(
-    (a, b) => (rank.get(vaultTagKey(a)) ?? rank.size) - (rank.get(vaultTagKey(b)) ?? rank.size),
-  );
+export const getVaultTagOptions = (entries: readonly VaultEntry[]): TagOption[] =>
+  getTagOptions(entries.map((entry) => entry.tags));
 
 export interface VaultFilter {
   tags: readonly string[];
@@ -98,10 +54,8 @@ export const filterVaultEntries = (
   { tags, search }: VaultFilter,
 ): VaultEntry[] => {
   const query = search.trim().toLowerCase();
-  const selected = new Set(tags);
   return entries.filter((entry) => {
-    if (selected.size > 0 && !entry.tags.some((value) => selected.has(vaultTagKey(value))))
-      return false;
+    if (!matchesAnyTag(entry.tags, tags)) return false;
     if (!query) return true;
     return [
       entry.name,

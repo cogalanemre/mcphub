@@ -1,5 +1,5 @@
 import { Server } from '@/types';
-import { getServerTagList, serverHasTag } from './serverTags';
+import { getServerTagList, serverMatchesTags } from './serverTags';
 
 export type ServerFilter = 'all' | 'online' | 'issues' | 'disabled';
 
@@ -23,7 +23,7 @@ export const filterServers = (
   servers: Server[],
   filter: ServerFilter,
   search = '',
-  tag = '',
+  tags: readonly string[] = [],
 ): Server[] => {
   const query = search.trim().toLowerCase();
 
@@ -31,7 +31,7 @@ export const filterServers = (
     if (filter === 'online' && server.status !== 'connected') return false;
     if (filter === 'issues' && (server.status === 'connected' || server.enabled === false)) return false;
     if (filter === 'disabled' && server.enabled !== false) return false;
-    if (!serverHasTag(server, tag)) return false;
+    if (!serverMatchesTags(server, tags)) return false;
     if (!query) return true;
 
     const haystack = (
@@ -57,9 +57,9 @@ export const selectServerPage = (
   search: string,
   page: number,
   limit: number,
-  tag = '',
+  tags: readonly string[] = [],
 ): { servers: Server[]; pagination: ServerPageInfo } => {
-  const filtered = filterServers(allServers, filter, search, tag);
+  const filtered = filterServers(allServers, filter, search, tags);
   const total = filtered.length;
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const safePage = Math.min(Math.max(1, page), totalPages);

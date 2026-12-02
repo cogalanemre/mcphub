@@ -1,0 +1,172 @@
+{
+  "extensionName": {
+    "message": "MCPHub Vault"
+  },
+  "extensionDescription": {
+    "message": "Giriş formlarını MCPHub vault'unuzdan doldurur."
+  },
+  "hubUrlLabel": {
+    "message": "MCPHub adresi"
+  },
+  "setupHint": {
+    "message": "https kullanın. Düz http yalnızca localhost için kabul edilir."
+  },
+  "setupPermissionHint": {
+    "message": "Kaydettiğinizde Chrome tüm siteler için erişim izni ister. Eklenti bu izinle giriş sayfalarını tanır ve yeni girişleri kaydetmeyi önerir. Siz onaylamadan MCPHub'a hiçbir şey gönderilmez."
+  },
+  "save": {
+    "message": "Kaydet"
+  },
+  "connectHint": {
+    "message": "MCPHub dashboard'a şifre veya passkey ile giriş yapın, sonra bağlanın."
+  },
+  "connect": {
+    "message": "Bağlan"
+  },
+  "changeHub": {
+    "message": "Adresi değiştir"
+  },
+  "disconnect": {
+    "message": "Bağlantıyı kes"
+  },
+  "insecurePage": {
+    "message": "Bu sayfa düz http kullanıyor. Burada gönderilen şifre ağda şifrelenmeden gider."
+  },
+  "siteAccessHint": {
+    "message": "Giriş sayfalarının tanınması ve yeni girişlerin kaydedilebilmesi için tüm sitelere erişim izni verin."
+  },
+  "grantSiteAccess": {
+    "message": "Tüm sitelere izin ver"
+  },
+  "autoOpen": {
+    "message": "Giriş sayfalarında otomatik aç"
+  },
+  "pageUnsupported": {
+    "message": "Bu sayfa doldurulamaz."
+  },
+  "noMatches": {
+    "message": "Bu sayfayla eşleşen vault kaydı yok."
+  },
+  "noUsername": {
+    "message": "(kullanıcı adı yok)"
+  },
+  "fill": {
+    "message": "Doldur"
+  },
+  "loading": {
+    "message": "Yükleniyor…"
+  },
+  "statusNoFields": {
+    "message": "Bu sayfada giriş alanı bulunamadı."
+  },
+  "statusOriginChanged": {
+    "message": "Sayfa doldurmadan önce değişti. Bu pencereyi yeniden açın."
+  },
+  "statusInsecureAction": {
+    "message": "Doldurulmadı: bu güvenli sayfa şifreyi düz http üzerinden gönderecekti."
+  },
+  "statusForeignAction": {
+    "message": "Dolduruldu. Giriş yapmadan önce kontrol edin: form $TARGET$ adresine gönderiyor.",
+    "placeholders": {
+      "target": {
+        "content": "$1"
+      }
+    }
+  },
+  "errorFill": {
+    "message": "Bu sayfa doldurulamadı."
+  },
+  "errorHubInvalid": {
+    "message": "Tam bir adres girin, örneğin https://mcphub.example.com."
+  },
+  "errorHubInsecure": {
+    "message": "https kullanın. Düz http yalnızca localhost için kabul edilir."
+  },
+  "errorPermission": {
+    "message": "Devam etmek için site erişim izni verin."
+  },
+  "errorSessionExpired": {
+    "message": "MCPHub oturumunuz sona erdi. Dashboard'a yeniden giriş yapıp bağlanın."
+  },
+  "errorRequest": {
+    "message": "İstek başarısız: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "savePromptUpdate": {
+    "message": "$ENTRY$ kaydındaki $USERNAME$ hesabının şifresi güncellensin mi?",
+    "placeholders": {
+      "username": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "savePromptSeparate": {
+    "message": "$ENTRY$ kaydındaki $USERNAME$ linklenmiş bir hesap. Bu şifre $ENTRY$ kaydına ayrı bir hesap olarak kaydedilsin mi? Linklenmiş hesap değişmez.",
+    "placeholders": {
+      "username": {
+        "content": "$1"
+      },
+      "entry": {
+        "content": "$2"
+      }
+    }
+  },
+  "savePromptLink": {
+    "message": "Seçilen vault hesabı $ENTRY$ kaydına bağlansın mı?",
+    "placeholders": {
+      "entry": {
+        "content": "$1"
+      }
+    }
+  },
+  "savePromptAdd": {
+    "message": "Bu giriş vault'a kaydedilsin mi?"
+  },
+  "usernameLabel": {
+    "message": "Kullanıcı adı"
+  },
+  "saveAccountLabel": {
+    "message": "Hesap"
+  },
+  "capturedAccountOption": {
+    "message": "Bu giriş ($USERNAME$)",
+    "placeholders": {
+      "username": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveTargetLabel": {
+    "message": "Kaydedilecek yer"
+  },
+  "newEntryOption": {
+    "message": "Yeni kayıt ($HOST$)",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "update": {
+    "message": "Güncelle"
+  },
+  "link": {
+    "message": "Bağla"
+  },
+  "notNow": {
+    "message": "Şimdi değil"
+  },
+  "statusSaved": {
+    "message": "Vault'a kaydedildi."
+  },
+  "errorSaveStale": {
+    "message": "Vault kaydı bu arada değişmiş. Dashboard'dan kontrol edin."
+  }
+}

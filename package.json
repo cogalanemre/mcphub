@@ -37,6 +37,7 @@
     "frontend:dev": "cd frontend && vite",
     "frontend:build": "cd frontend && vite build",
     "frontend:typecheck": "tsc --noEmit -p frontend/tsconfig.json",
+    "extension:build": "tsc -p browser-extension/tsconfig.json && node scripts/build-browser-extension.js",
     "frontend:preview": "cd frontend && vite preview",
     "dev": "concurrently \"pnpm backend:dev\" \"pnpm frontend:dev\"",
     "debug": "concurrently \"pnpm backend:debug\" \"pnpm frontend:dev\"",

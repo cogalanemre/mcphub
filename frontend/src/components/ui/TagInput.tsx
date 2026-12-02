@@ -1,7 +1,8 @@
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
-import { normalizeTags, SERVER_TAG_MAX_LENGTH, isTagCommitKey } from '../../utils/serverTags';
+import { SERVER_TAG_MAX_LENGTH } from '../../utils/serverTags';
+import { isTagCommitKey, normalizeTags } from '../../utils/tags';
 
 interface TagInputProps {
   id?: string;

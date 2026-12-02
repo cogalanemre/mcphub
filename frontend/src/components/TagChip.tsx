@@ -1,7 +1,7 @@
 import React from 'react';
-import { vaultTagColor } from '@/utils/vaultFilters';
+import { tagColor } from '@/utils/tags';
 
-interface VaultTagChipProps {
+interface TagChipProps {
   tag: string;
   count?: number;
   selected?: boolean;
@@ -10,7 +10,7 @@ interface VaultTagChipProps {
   onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }
 
-const VaultTagChip: React.FC<VaultTagChipProps> = ({
+const TagChip: React.FC<TagChipProps> = ({
   tag,
   count,
   selected,
@@ -18,7 +18,7 @@ const VaultTagChip: React.FC<VaultTagChipProps> = ({
   size = 'sm',
   onClick,
 }) => {
-  const tint = vaultTagColor(tag);
+  const tint = tagColor(tag);
   return (
     <button
       type="button"
@@ -44,4 +44,4 @@ const VaultTagChip: React.FC<VaultTagChipProps> = ({
   );
 };
 
-export default VaultTagChip;
+export default TagChip;
