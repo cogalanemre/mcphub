@@ -15,6 +15,8 @@ export interface SlackMessageParts {
 export interface SlackFormatContext {
   userName?: (userId: string) => string | undefined;
   userGroup?: (groupId: string) => string | undefined;
+  channelName?: (channelId: string) => string | undefined;
+  keepEmojis?: ReadonlySet<string>;
 }
 
 const PERMALINK =
@@ -25,7 +27,7 @@ const FORWARD_HEADER =
   /^Forwarded message(?: from (.+?))?(?: \((https?:\/\/[^)\s]+)\))?:[ \t]?(.*)$/;
 const SYSTEM_MESSAGE =
   /^(?:\S.*?\s)?(?:has joined the channel|has left the channel|was added to the channel|was removed from the channel|made updates to a canvas tab|pinned a message|unpinned a message|renamed the channel|archived the channel|un-?archived the channel|set the channel (?:topic|purpose|description))\b/i;
-const EMOJI = /(^|[^\w:]):[a-z0-9+][a-z0-9_+'-]*(?:::skin-tone-\d)?:(?=$|[^\w:])/gi;
+const EMOJI = /(^|[^\w:]):([a-z0-9+][a-z0-9_+'-]*)(?:::skin-tone-\d)?:(?=$|[^\w:])/gi;
 const UNNAMED_USER = /<@([UW][A-Z0-9]+)>/g;
 
 const permalinkId = (channelId: string, seconds: string, micros: string): string =>
@@ -97,11 +99,11 @@ export const formatSlackText = (text: string, context: SlackFormatContext = {}):
     .replace(UNNAMED_USER, (_match, id: string) => `@${context.userName?.(id) ?? 'unknown-user'}`)
     .replace(/<@([^<>|]*)>/g, '@$1')
     .replace(/<#[CG][A-Z0-9]+\|([^<>]*)>/g, '#$1')
-    .replace(/<#([CG][A-Z0-9]+)>/g, '#$1')
+    .replace(/<#([CG][A-Z0-9]+)>/g, (_match, id: string) => `#${context.channelName?.(id) ?? id}`)
     .replace(/<!(here|channel|everyone)(?:\|[^<>]*)?>/g, '@$1')
     .replace(
       /<!subteam\^([^<>|]+)(?:\|([^<>]*))?>/g,
-      (_match, id: string, label?: string) => label || context.userGroup?.(id) || '@team',
+      (_match, id: string, label?: string) => label || context.userGroup?.(id) || `@subteam:${id}`,
     )
     .replace(/<![^<>|]+\|([^<>]+)>/g, '$1')
     .replace(/<mailto:[^|>]+\|([^>]+)>/g, '$1')
@@ -119,7 +121,9 @@ export const formatSlackText = (text: string, context: SlackFormatContext = {}):
     .replace(PERMALINK, (_match, channel: string, seconds: string, micros: string) =>
       permalinkId(channel, seconds, micros),
     )
-    .replace(EMOJI, '$1')
+    .replace(EMOJI, (_match, before: string, name: string) =>
+      context.keepEmojis?.has(name.toLowerCase()) ? `${before}:${name.toLowerCase()}:` : before,
+    )
     .replace(/(^|[\s(])\*([^*\n]+?)\*(?=$|[\s).,!?:;])/gm, '$1**$2**');
   return decodeEntities(formatted)
     .split('\n')

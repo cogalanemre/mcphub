@@ -11,6 +11,27 @@
     "timezone": "Europe/Istanbul",
     "workspaceUrl": "https://pttemyazilim.slack.com",
     "includeBotMessages": false,
+    "directMessages": false,
+    "infoEmojis": [
+      "white_check_mark",
+      "heavy_check_mark",
+      "x",
+      "no_entry_sign",
+      "eyes",
+      "construction",
+      "arrow_right",
+      "repeat",
+      "rotating_light",
+      "alert",
+      "warning",
+      "+1",
+      "-1",
+      "heavy_plus_sign",
+      "grey_question",
+      "question",
+      "hourglass_flowing_sand",
+      "sos"
+    ],
     "userGroups": {
       "S08EHU5V6JJ": "discovery-ekibi"
     },
@@ -20,7 +41,16 @@
       "mimeTypes": ["image/", "application/pdf", "text/"]
     },
     "reactions": {
-      "userEmojis": ["white_check_mark", "x", "+1", "-1", "eyes"],
+      "userEmojis": [
+        "white_check_mark",
+        "x",
+        "no_entry_sign",
+        "eyes",
+        "construction",
+        "arrow_right",
+        "+1",
+        "-1"
+      ],
       "userMaxCount": 5
     }
   }

@@ -8,7 +8,7 @@ describe('formatSlackText', () => {
         { userName: (id) => (id === 'U2' ? 'Veli' : undefined) },
       ),
     ).toBe(
-      '@Ali @Veli #genel a@b.com [x.com](http://x.com) [docs](https://y.com) https://z.com @here @ekip @team',
+      '@Ali @Veli #genel a@b.com [x.com](http://x.com) [docs](https://y.com) https://z.com @here @ekip @subteam:S2',
     );
   });
 

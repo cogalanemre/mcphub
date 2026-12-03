@@ -260,3 +260,45 @@ export const extractSlackReferences = (text: string): string[] => {
   }
   return [...ids];
 };
+
+export interface SlackChannelInfo {
+  id: string;
+  name: string;
+  type: string;
+  archived: boolean;
+}
+
+export const parseChannelList = (
+  payload: ToolTextPayload,
+): { channels: SlackChannelInfo[]; nextCursor?: string } => {
+  const text =
+    typeof payload.result === 'string'
+      ? payload.result
+      : typeof payload.text === 'string'
+        ? payload.text
+        : '';
+  const channels: SlackChannelInfo[] = [];
+  for (const block of text.split(/^### /m).slice(1)) {
+    const title = block.split('\n', 1)[0].trim();
+    const id = block.match(/^- \*\*ID:\*\* ([CGD][A-Z0-9]+)/m)?.[1];
+    const type = block.match(/^- \*\*Type:\*\* (.+)$/m)?.[1].trim() ?? 'unknown';
+    const members = block.match(/^- \*\*Members:\*\*.*?with: (.+)$/m)?.[1];
+    const dmWith = title.match(/^DM with (.+)$/)?.[1];
+    const name = dmWith
+      ? `dm-${dmWith.trim()}`
+      : type === 'Group DM' && members
+        ? `mpdm-${members
+            .split(',')
+            .map((member) => member.trim().replace(/^@/, ''))
+            .join('--')}`
+        : title.match(/^#?(\S+)/)?.[1];
+    if (!name || !id) continue;
+    channels.push({
+      id,
+      name,
+      type,
+      archived: /^- \*\*Archived:\*\* Yes/m.test(block),
+    });
+  }
+  return { channels, nextCursor: parseCursor(text) };
+};

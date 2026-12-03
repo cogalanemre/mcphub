@@ -13,14 +13,23 @@ describe('parseWikiRawConfig', () => {
       files: { enabled: true, maxBytes: 10 * 1024 * 1024 },
       reactions: { userEmojis: [], userMaxCount: 5 },
     });
+    expect(config.slack!.infoEmojis).toBeUndefined();
   });
 
   it('normalizes emoji names and validates fields', () => {
     const config = parseWikiRawConfig({
       outputDir: '/raw',
-      slack: { channels: ['C1'], reactions: { userEmojis: [':x:', 'white_check_mark'] } },
+      slack: {
+        channels: ['C1'],
+        infoEmojis: [':eyes:', 'x'],
+        reactions: { userEmojis: [':x:', 'white_check_mark'] },
+      },
     });
     expect(config.slack!.reactions.userEmojis).toEqual(['x', 'white_check_mark']);
+    expect(config.slack!.infoEmojis).toEqual(['eyes', 'x']);
+    expect(() =>
+      parseWikiRawConfig({ outputDir: '/raw', slack: { channels: ['C1'], infoEmojis: 'eyes' } }),
+    ).toThrow(/infoEmojis/);
     expect(() =>
       parseWikiRawConfig({ outputDir: 'relative', slack: { channels: ['C1'] } }),
     ).toThrow(/absolute/);

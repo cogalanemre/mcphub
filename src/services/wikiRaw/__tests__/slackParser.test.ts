@@ -1,5 +1,6 @@
 import {
   extractSlackReferences,
+  parseChannelList,
   parseChannelPage,
   parseReactionUsers,
   parseSlackTimeText,
@@ -177,5 +178,41 @@ describe('slackParser', () => {
         'bak <https://pttemyazilim.slack.com/archives/C08C8QR401H/p1794917323616439|link> ve https://x.slack.com/archives/C2/p1794917323616439?thread_ts=1794917000.000100&cid=C2',
       ),
     ).toEqual(['slack:C08C8QR401H/1794917323.616439', 'slack:C2/1794917323.616439']);
+  });
+
+  it('parses channels, direct messages and group DMs from the channel list', () => {
+    const result = parseChannelList({
+      result: [
+        '## My Channels (showing 3, more results available)',
+        '',
+        '### #genel',
+        '- **ID:** C1',
+        '- **Type:** Public Channel',
+        '- **Archived:** Yes',
+        '',
+        '### DM with Özgür İnce',
+        '- **ID:** D1',
+        '- **Type:** Direct Message',
+        '- **User ID:** U1',
+        '- **Archived:** No',
+        '',
+        '### Group DM',
+        '- **ID:** C2',
+        '- **Type:** Group DM',
+        '- **Members:** Group messaging with: @ali.veli, @can.kaya',
+        '- **Archived:** No',
+        '',
+        '---',
+        'Pagination: More results available. Use cursor: "abc="',
+      ].join('\n'),
+    });
+    expect(result).toEqual({
+      nextCursor: 'abc=',
+      channels: [
+        { id: 'C1', name: 'genel', type: 'Public Channel', archived: true },
+        { id: 'D1', name: 'dm-Özgür İnce', type: 'Direct Message', archived: false },
+        { id: 'C2', name: 'mpdm-ali.veli--can.kaya', type: 'Group DM', archived: false },
+      ],
+    });
   });
 });

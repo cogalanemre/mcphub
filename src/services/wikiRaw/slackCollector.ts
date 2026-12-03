@@ -11,6 +11,7 @@ import {
   SlackFileRef,
   SlackMessage,
   getToolText,
+  parseChannelList,
   parseChannelPage,
   parseReactionUsers,
   parseThreadPage,
@@ -65,6 +66,25 @@ interface MessageIndex {
 }
 
 export const SLACK_MESSAGE_INDEX = '_index/slack-messages.json';
+export const SLACK_CHANNEL_INDEX = '_index/slack-channels.json';
+
+interface ChannelIndexEntry {
+  name: string;
+  type?: string;
+  archived?: boolean;
+  collected: boolean;
+  folder?: string;
+}
+
+interface ChannelIndex {
+  version: 1;
+  refreshed_at?: string;
+  channels: Record<string, ChannelIndexEntry>;
+}
+
+const CHANNEL_INDEX_REFRESH_MS = 24 * 60 * 60 * 1000;
+const CHANNEL_LIST_MAX_PAGES = 50;
+const DIRECT_MESSAGE_TYPES = new Set(['Direct Message', 'Group DM']);
 
 export interface SlackCollectorDeps {
   callTool: ToolCaller;
@@ -180,6 +200,8 @@ export class SlackCollector {
   private runAt!: Date;
   private index!: MessageIndex;
   private indexByFile!: Map<string, Set<string>>;
+  private channelIndex!: ChannelIndex;
+  private readonly infoEmojis?: ReadonlySet<string>;
 
   constructor(config: WikiRawSlackConfig, store: RawStore, deps: SlackCollectorDeps) {
     this.config = config;
@@ -187,6 +209,7 @@ export class SlackCollector {
     this.callTool = deps.callTool;
     this.now = deps.now ?? (() => new Date());
     this.sleep = deps.sleep ?? defaultSleep;
+    this.infoEmojis = config.infoEmojis ? new Set(config.infoEmojis) : undefined;
   }
 
   async run(): Promise<RunChanges> {
@@ -206,7 +229,12 @@ export class SlackCollector {
       if (!this.indexByFile.has(entry.file)) this.indexByFile.set(entry.file, new Set());
       this.indexByFile.get(entry.file)!.add(id);
     }
-    for (const channelId of this.config.channels) {
+    this.channelIndex = this.store.readData<ChannelIndex>(SLACK_CHANNEL_INDEX) ?? {
+      version: 1,
+      channels: {},
+    };
+    await this.refreshChannelIndex();
+    for (const channelId of this.channelsToSync()) {
       try {
         await this.syncChannel(channelId);
       } catch (error) {
@@ -216,6 +244,7 @@ export class SlackCollector {
       }
       this.store.writeState('slack', this.state);
       this.store.writeData(SLACK_MESSAGE_INDEX, this.index);
+      this.store.writeData(SLACK_CHANNEL_INDEX, this.channelIndex);
       this.store.saveManifest();
     }
     this.store.appendLog('slack', this.changes, this.runAt);
@@ -237,6 +266,97 @@ export class SlackCollector {
         throw new Error(`${tool}: ${message}`);
       }
       await this.sleep(Math.max(this.config.requestDelayMs, 1000) * 2 ** (attempt + 2));
+    }
+  }
+
+  private channelsToSync(): string[] {
+    const ids = new Set(this.config.channels);
+    if (this.config.directMessages) {
+      for (const [id, entry] of Object.entries(this.channelIndex.channels)) {
+        if (entry.type && DIRECT_MESSAGE_TYPES.has(entry.type)) ids.add(id);
+      }
+    }
+    return Array.from(ids);
+  }
+
+  private isCollected(channelId: string, entry: ChannelIndexEntry): boolean {
+    return (
+      this.config.channels.includes(channelId) ||
+      (this.config.directMessages && !!entry.type && DIRECT_MESSAGE_TYPES.has(entry.type))
+    );
+  }
+
+  private channelFolder(channelId: string, channel: ChannelState): string {
+    return `slack/${slug(channel.name ?? this.channelIndex.channels[channelId]?.name ?? channelId)}`;
+  }
+
+  private async refreshChannelIndex(): Promise<void> {
+    const refreshedAt = this.channelIndex.refreshed_at;
+    if (
+      refreshedAt &&
+      this.runAt.getTime() - new Date(refreshedAt).getTime() < CHANNEL_INDEX_REFRESH_MS
+    ) {
+      return;
+    }
+    const listed = new Map<string, ChannelIndexEntry>();
+    let cursor: string | undefined;
+    try {
+      for (let page = 0; page < CHANNEL_LIST_MAX_PAGES; page++) {
+        const args: Record<string, unknown> = {
+          types: 'public_channel,private_channel,im,mpim',
+          limit: 200,
+        };
+        if (cursor) args.cursor = cursor;
+        const result = parseChannelList(
+          parseToolPayload(await this.call('slack_list_user_channels', args)),
+        );
+        for (const info of result.channels) {
+          listed.set(info.id, {
+            name: info.name,
+            type: info.type,
+            archived: info.archived,
+            collected: false,
+          });
+        }
+        cursor = result.nextCursor;
+        if (!cursor) break;
+      }
+    } catch (error) {
+      this.changes.warnings.push(
+        `channel list failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return;
+    }
+    for (const [id, entry] of Object.entries(this.channelIndex.channels)) {
+      if (!listed.has(id) && entry.folder) listed.set(id, entry);
+    }
+    for (const [id, entry] of listed) {
+      const previous = this.channelIndex.channels[id];
+      if (previous?.folder) entry.folder = previous.folder;
+      entry.collected = this.isCollected(id, entry);
+    }
+    this.channelIndex.channels = Object.fromEntries(
+      Array.from(listed).sort(([, a], [, b]) => a.name.localeCompare(b.name)),
+    );
+    this.channelIndex.refreshed_at = this.runAt.toISOString();
+  }
+
+  private recordChannel(channelId: string, name: string | undefined, folder: string): void {
+    const previous = this.channelIndex.channels[channelId];
+    this.channelIndex.channels[channelId] = {
+      ...previous,
+      name: name ?? previous?.name ?? channelId,
+      collected: true,
+      folder,
+    };
+  }
+
+  private filterReactions(messages: SlackMessage[]): void {
+    if (!this.infoEmojis) return;
+    for (const message of messages) {
+      message.reactions = message.reactions.filter((reaction) =>
+        this.infoEmojis!.has(baseReactionName(reaction.name)),
+      );
     }
   }
 
@@ -269,12 +389,14 @@ export class SlackCollector {
       if (cursor) args.cursor = cursor;
       const page = parseChannelPage(parseToolPayload(await this.call('slack_read_channel', args)));
       if (page.channelName) channel.name = page.channelName;
+      this.filterReactions(page.messages);
       messages.push(...page.messages);
       this.recordUnparsed(channelId, channel, page.unparsed);
       cursor = page.nextCursor;
     } while (cursor);
 
-    const channelDir = `slack/${slug(channel.name ?? channelId)}`;
+    const channelDir = this.channelFolder(channelId, channel);
+    this.recordChannel(channelId, channel.name, channelDir);
     const seenThreads = new Set<string>();
     const threadReplies = new Set<string>();
     const dayCandidates: SlackMessage[] = [];
@@ -395,6 +517,7 @@ export class SlackCollector {
       };
       if (cursor) args.cursor = cursor;
       const page = parseThreadPage(parseToolPayload(await this.call('slack_read_thread', args)));
+      this.filterReactions(page.parent ? [page.parent, ...page.replies] : page.replies);
       if (page.parent && !cursor) {
         threadParent = {
           ...page.parent,
@@ -460,7 +583,7 @@ export class SlackCollector {
     if (isSystemMessage(message.text)) return false;
     if (message.files.length > 0) return true;
     const parts = splitForwards(message.text);
-    return parts.forwards.length > 0 || formatSlackText(parts.own) !== '';
+    return parts.forwards.length > 0 || formatSlackText(parts.own, this.formatContext()) !== '';
   }
 
   private async prepare(
@@ -505,6 +628,8 @@ export class SlackCollector {
     return {
       userName: (id: string) => this.state.users?.[id],
       userGroup: (id: string) => this.config.userGroups[id],
+      channelName: (id: string) => this.channelIndex.channels[id]?.name,
+      keepEmojis: this.infoEmojis,
     };
   }
 
@@ -691,7 +816,7 @@ export class SlackCollector {
   private recordUnparsed(channelId: string, channel: ChannelState, chunks: string[]): void {
     if (chunks.length === 0) return;
     const date = localDate(this.runAt, this.config.timezone);
-    const relPath = `slack/${slug(channel.name ?? channelId)}/_unparsed/${date}-${this.runAt.getTime()}-${chunks.length}.md`;
+    const relPath = `${this.channelFolder(channelId, channel)}/_unparsed/${date}-${this.runAt.getTime()}-${chunks.length}.md`;
     const outcome = this.store.writeDocument(
       {
         relPath,

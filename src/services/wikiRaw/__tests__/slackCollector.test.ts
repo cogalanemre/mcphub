@@ -85,6 +85,11 @@ describe('SlackCollector', () => {
     const callTool = async (tool: string, args: Record<string, unknown>) => {
       calls.push({ tool, args });
       switch (tool) {
+        case 'slack_list_user_channels':
+          return text({
+            result:
+              '## My Channels\n\n### #test-kanal\n- **ID:** C1\n- **Type:** Private Channel\n- **Archived:** No\n',
+          });
         case 'slack_read_channel':
           return text({ messages: channelText(slack), pagination_info: 'no more' });
         case 'slack_read_thread':
@@ -173,6 +178,17 @@ describe('SlackCollector', () => {
     const second = await collector().run();
     expect(second).toEqual({ added: [], updated: [], deleted: [], warnings: [] });
     expect(calls.map((call) => call.tool)).toEqual(['slack_read_channel']);
+    expect(
+      JSON.parse(fs.readFileSync(path.join(dir, '_index/slack-channels.json'), 'utf8')).channels,
+    ).toEqual({
+      C1: {
+        name: 'test-kanal',
+        type: 'Private Channel',
+        archived: false,
+        collected: true,
+        folder: 'slack/test-kanal',
+      },
+    });
     expect(calls[0].args.oldest).toBe(
       (new Date('2026-11-25T21:00:00Z').getTime() / 1000).toFixed(6),
     );
@@ -226,7 +242,8 @@ describe('SlackCollector', () => {
       slack: { channels: ['C1', 'C2'], requestDelayMs: 0 },
     }).slack!;
     let attempts = 0;
-    const callTool = async (_tool: string, args: Record<string, unknown>) => {
+    const callTool = async (tool: string, args: Record<string, unknown>) => {
+      if (tool === 'slack_list_user_channels') return text({ result: '## My Channels' });
       if (args.channel_id === 'C2') throw new Error('channel_not_found');
       attempts++;
       if (attempts === 1)
@@ -294,6 +311,7 @@ describe('SlackCollector', () => {
       '> bakıyorum <!subteam^S1>',
     ].join('\n');
     const callTool = async (tool: string, args: Record<string, unknown>) => {
+      if (tool === 'slack_list_user_channels') return text({ result: '## My Channels' });
       if (tool === 'slack_read_channel') return text({ messages: channel, pagination_info: 'x' });
       if (tool === 'slack_read_thread') return text({ messages: thread, pagination_info: 'x' });
       if (tool === 'slack_read_user_profile' && args.user_id === 'U9')
@@ -334,5 +352,135 @@ describe('SlackCollector', () => {
       'slack:C1/1796281560.000300',
       'slack:C1/1796288400.000600',
     ]);
+  });
+
+  it('keeps only info emojis in reactions and text and resolves channel names', async () => {
+    const config = parseWikiRawConfig({
+      outputDir: dir,
+      slack: {
+        channels: ['C1'],
+        requestDelayMs: 0,
+        infoEmojis: ['white_check_mark', ':eyes:', 'warning'],
+      },
+    }).slack!;
+    const channel = [
+      'Channel: #test-kanal (C1)',
+      '',
+      '=== Message from Ali <a@example.com> (U1) at 2026-12-03 10:00:00 +03 === ',
+      'Message TS: 1796281200.000100',
+      '> :warning: <#C2> kanalına bakın :tada:',
+      '> Reactions: white_check_mark (2), eyes::skin-tone-2 (1), crown (5)',
+      '',
+      '=== Message from Can <c@example.com> (U2) at 2026-12-03 10:05:00 +03 === ',
+      'Message TS: 1796281500.000200',
+      '> :eyes:',
+      '> Reactions: fire (3)',
+      '',
+      '=== Message from Can <c@example.com> (U2) at 2026-12-03 10:06:00 +03 === ',
+      'Message TS: 1796281560.000300',
+      '> :joy:',
+    ].join('\n');
+    const list = [
+      '## My Channels (showing 2, more results available)',
+      '',
+      '### #test-kanal',
+      '- **ID:** C1',
+      '- **Type:** Public Channel',
+      '- **Archived:** No',
+      '',
+      '---',
+      'Pagination: More results available. Use cursor: "abc"',
+    ].join('\n');
+    const nextList =
+      '## My Channels\n\n### #duyuru\n- **ID:** C2\n- **Type:** Private Channel\n- **Archived:** Yes\n';
+    const listCursors: unknown[] = [];
+    const callTool = async (tool: string, args: Record<string, unknown>) => {
+      if (tool === 'slack_list_user_channels') {
+        listCursors.push(args.cursor);
+        return text({ result: args.cursor === 'abc' ? nextList : list });
+      }
+      if (tool === 'slack_read_channel') return text({ messages: channel, pagination_info: 'x' });
+      throw new Error(`unexpected tool ${tool}`);
+    };
+    const changes = await new SlackCollector(config, new RawStore(dir), {
+      callTool,
+      now: () => new Date('2026-12-03T13:00:00Z'),
+      sleep: async () => {},
+    }).run();
+    expect(changes.warnings).toEqual([]);
+    expect(listCursors).toEqual([undefined, 'abc']);
+    expect(
+      fs.readFileSync(path.join(dir, 'slack/test-kanal/2026-12-03.md'), 'utf8').split('---\n')[2],
+    ).toBe(
+      [
+        '[10:00 1796281200.000100] Ali: :warning: #duyuru kanalına bakın',
+        '  reactions: white_check_mark 2, eyes 1',
+        '[10:05 1796281500.000200] Can: :eyes:',
+        '',
+      ].join('\n'),
+    );
+    expect(
+      JSON.parse(fs.readFileSync(path.join(dir, '_index/slack-channels.json'), 'utf8')).channels,
+    ).toEqual({
+      C2: { name: 'duyuru', type: 'Private Channel', archived: true, collected: false },
+      C1: {
+        name: 'test-kanal',
+        type: 'Public Channel',
+        archived: false,
+        collected: true,
+        folder: 'slack/test-kanal',
+      },
+    });
+  });
+
+  it('collects every direct message and group DM when directMessages is on', async () => {
+    const config = parseWikiRawConfig({
+      outputDir: dir,
+      slack: { channels: [], directMessages: true, requestDelayMs: 0 },
+    }).slack!;
+    const list = [
+      '## My Channels',
+      '',
+      '### #genel',
+      '- **ID:** C9',
+      '- **Type:** Public Channel',
+      '- **Archived:** No',
+      '',
+      '### DM with Ali Veli',
+      '- **ID:** D1',
+      '- **Type:** Direct Message',
+      '- **Archived:** No',
+    ].join('\n');
+    const read: unknown[] = [];
+    const callTool = async (tool: string, args: Record<string, unknown>) => {
+      if (tool === 'slack_list_user_channels') return text({ result: list });
+      if (tool === 'slack_read_channel') {
+        read.push(args.channel_id);
+        return text({
+          messages: [
+            'Channel: DM (D1)',
+            '',
+            '=== Message from Ali Veli <a@example.com> (U1) at 2026-12-03 10:00:00 +03 === ',
+            'Message TS: 1796281200.000100',
+            '> prod deploy yarın',
+          ].join('\n'),
+          pagination_info: 'x',
+        });
+      }
+      throw new Error(`unexpected tool ${tool}`);
+    };
+    const changes = await new SlackCollector(config, new RawStore(dir), {
+      callTool,
+      now: () => new Date('2026-12-03T13:00:00Z'),
+      sleep: async () => {},
+    }).run();
+    expect(changes.warnings).toEqual([]);
+    expect(read).toEqual(['D1']);
+    expect(changes.added).toEqual(['slack/dm-Ali-Veli/2026-12-03.md']);
+    const channels = JSON.parse(
+      fs.readFileSync(path.join(dir, '_index/slack-channels.json'), 'utf8'),
+    ).channels;
+    expect(channels.D1).toMatchObject({ collected: true, folder: 'slack/dm-Ali-Veli' });
+    expect(channels.C9.collected).toBe(false);
   });
 });

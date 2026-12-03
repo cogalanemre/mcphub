@@ -24,6 +24,8 @@ export interface WikiRawSlackConfig {
   workspaceUrl?: string;
   includeBotMessages: boolean;
   userGroups: Record<string, string>;
+  infoEmojis?: string[];
+  directMessages: boolean;
   files: WikiRawSlackFilesConfig;
   reactions: WikiRawSlackReactionsConfig;
 }
@@ -46,6 +48,7 @@ const DEFAULT_SLACK: WikiRawSlackConfig = {
   requestDelayMs: 1000,
   timezone: 'Europe/Istanbul',
   includeBotMessages: false,
+  directMessages: false,
   userGroups: {},
   files: {
     enabled: true,
@@ -86,8 +89,11 @@ const parseSlackConfig = (raw: any): WikiRawSlackConfig => {
   if (typeof raw !== 'object' || raw === null) {
     throw new Error('wiki raw config: "slack" must be an object');
   }
+  if (raw.directMessages !== undefined && typeof raw.directMessages !== 'boolean') {
+    throw new Error('wiki raw config: "slack.directMessages" must be true or false');
+  }
   const channels = stringList(raw.channels, 'slack.channels', []);
-  if (channels.length === 0) {
+  if (channels.length === 0 && raw.directMessages !== true) {
     throw new Error('wiki raw config: "slack.channels" must list at least one channel ID');
   }
   const timezone = raw.timezone ?? DEFAULT_SLACK.timezone;
@@ -107,6 +113,7 @@ const parseSlackConfig = (raw: any): WikiRawSlackConfig => {
   if (raw.includeBotMessages !== undefined && typeof raw.includeBotMessages !== 'boolean') {
     throw new Error('wiki raw config: "slack.includeBotMessages" must be true or false');
   }
+  const emojiName = (name: string) => name.replace(/^:|:$/g, '');
   const files = raw.files ?? {};
   const reactions = raw.reactions ?? {};
   return {
@@ -146,12 +153,17 @@ const parseSlackConfig = (raw: any): WikiRawSlackConfig => {
         ? raw.workspaceUrl.trim().replace(/\/+$/, '')
         : undefined,
     includeBotMessages: raw.includeBotMessages === true,
+    directMessages: raw.directMessages === true,
     userGroups: Object.fromEntries(
       Object.entries(userGroups as Record<string, string>).map(([id, name]) => [
         id,
         name.startsWith('@') ? name : `@${name}`,
       ]),
     ),
+    infoEmojis:
+      raw.infoEmojis === undefined
+        ? undefined
+        : stringList(raw.infoEmojis, 'slack.infoEmojis', []).map(emojiName),
     files: {
       enabled: files.enabled === undefined ? DEFAULT_SLACK.files.enabled : files.enabled === true,
       maxBytes: positiveNumber(
@@ -170,7 +182,7 @@ const parseSlackConfig = (raw: any): WikiRawSlackConfig => {
         reactions.userEmojis,
         'slack.reactions.userEmojis',
         DEFAULT_SLACK.reactions.userEmojis,
-      ).map((name) => name.replace(/^:|:$/g, '')),
+      ).map(emojiName),
       userMaxCount: positiveNumber(
         reactions.userMaxCount,
         'slack.reactions.userMaxCount',
