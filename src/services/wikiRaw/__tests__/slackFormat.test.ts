@@ -59,4 +59,12 @@ describe('isSystemMessage', () => {
     expect(isSystemMessage('Burak made updates to a canvas tab: F0C9')).toBe(true);
     expect(isSystemMessage('canvas güncellemesi yaptım')).toBe(false);
   });
+
+  it('removes emoji glued to words or to each other and keeps clock times', () => {
+    expect(
+      formatSlackText('vardır:joy: yayında :rocket::rocket::warning: saat 12:43:05 ok', {
+        keepEmojis: new Set(['warning']),
+      }),
+    ).toBe('vardır yayında :warning: saat 12:43:05 ok');
+  });
 });

@@ -27,7 +27,7 @@ const FORWARD_HEADER =
   /^Forwarded message(?: from (.+?))?(?: \((https?:\/\/[^)\s]+)\))?:[ \t]?(.*)$/;
 const SYSTEM_MESSAGE =
   /^(?:\S.*?\s)?(?:has joined the channel|has left the channel|was added to the channel|was removed from the channel|made updates to a canvas tab|pinned a message|unpinned a message|renamed the channel|archived the channel|un-?archived the channel|set the channel (?:topic|purpose|description))\b/i;
-const EMOJI = /(^|[^\w:]):([a-z0-9+][a-z0-9_+'-]*)(?:::skin-tone-\d)?:(?=$|[^\w:])/gi;
+const EMOJI = /:([a-z0-9+][a-z0-9_+'-]*)(?:::skin-tone-\d)?:/gi;
 const UNNAMED_USER = /<@([UW][A-Z0-9]+)>/g;
 
 const permalinkId = (channelId: string, seconds: string, micros: string): string =>
@@ -121,9 +121,10 @@ export const formatSlackText = (text: string, context: SlackFormatContext = {}):
     .replace(PERMALINK, (_match, channel: string, seconds: string, micros: string) =>
       permalinkId(channel, seconds, micros),
     )
-    .replace(EMOJI, (_match, before: string, name: string) =>
-      context.keepEmojis?.has(name.toLowerCase()) ? `${before}:${name.toLowerCase()}:` : before,
-    )
+    .replace(EMOJI, (match: string, name: string, offset: number, source: string) => {
+      if (/^\d+$/.test(name) || /\d/.test(source[offset - 1] ?? '')) return match;
+      return context.keepEmojis?.has(name.toLowerCase()) ? `:${name.toLowerCase()}:` : '';
+    })
     .replace(/(^|[\s(])\*([^*\n]+?)\*(?=$|[\s).,!?:;])/gm, '$1**$2**');
   return decodeEntities(formatted)
     .split('\n')
