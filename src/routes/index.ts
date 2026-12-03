@@ -1,4 +1,7 @@
-import { listMyOAuthApprovals, revokeMyOAuthApproval } from '../controllers/oauthApprovalController.js';
+import {
+  listMyOAuthApprovals,
+  revokeMyOAuthApproval,
+} from '../controllers/oauthApprovalController.js';
 import {
   createPasskeyLoginOptions,
   createPasskeyRegistrationOptions,
@@ -221,6 +224,7 @@ import {
 } from '../controllers/templateController.js';
 import { auth } from '../middlewares/auth.js';
 import { requireAdminMiddleware } from '../utils/requireAdmin.js';
+import { downloadWikiFile, getWikiFile, getWikiTree } from '../controllers/wikiController.js';
 import {
   deleteHostedSkill,
   discoverHostedSkills,
@@ -342,7 +346,10 @@ export const initRoutes = async (app: express.Application): Promise<void> => {
 
   authenticatedRouter.use(authenticatedRouteRateLimiter);
   authenticatedRouter.get('/cluster', requireAdminMiddleware, (_req, res) => {
-    if (!isReplicaMode()) { res.sendStatus(404); return; }
+    if (!isReplicaMode()) {
+      res.sendStatus(404);
+      return;
+    }
     res.json({ success: true, data: replicaStatus() });
   });
   authenticatedRouter.use(replicaConfiguration);
@@ -531,6 +538,9 @@ export const initRoutes = async (app: express.Application): Promise<void> => {
   authenticatedRouter.delete('/resources/:id', deleteBuiltinResource);
   authenticatedRouter.post('/resources/read', readResource);
 
+  authenticatedRouter.get('/wiki/tree', requireAdminMiddleware, getWikiTree);
+  authenticatedRouter.get('/wiki/file', requireAdminMiddleware, getWikiFile);
+  authenticatedRouter.get('/wiki/download', requireAdminMiddleware, downloadWikiFile);
   authenticatedRouter.get('/skills', requireAdminMiddleware, listHostedSkills);
   authenticatedRouter.get('/skills/discover', requireAdminMiddleware, discoverHostedSkills);
   authenticatedRouter.get('/skills/:id/file', requireAdminMiddleware, previewHostedSkillFile);
@@ -624,8 +634,6 @@ export const initRoutes = async (app: express.Application): Promise<void> => {
   router.post('/auth/passkey/login', authAttemptRateLimiter, loginWithPasskey);
 
   router.get('/auth/user', authenticatedRouteRateLimiter, auth, getCurrentUser);
-
-
 
   // Add change password route
   router.post(

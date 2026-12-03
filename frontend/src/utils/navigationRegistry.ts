@@ -17,6 +17,7 @@ export type NavIconId =
   | 'prompts'
   | 'resources'
   | 'skills'
+  | 'wiki'
   | 'users'
   | 'activity'
   | 'logs'
@@ -135,6 +136,13 @@ export const SIDEBAR_SECTIONS: NavSectionMeta[] = [
         path: '/skills',
         labelKey: 'skills.title',
         icon: 'skills',
+        access: 'manageSkills',
+      },
+      {
+        id: 'wiki',
+        path: '/wiki',
+        labelKey: 'wiki.title',
+        icon: 'wiki',
         access: 'manageSkills',
       },
     ],
@@ -270,8 +278,7 @@ export const resolveBreadcrumbs = (
   }
 
   const matchedItem = ALL_SIDEBAR_ITEMS.find(
-    (item) =>
-      item.path !== '/' && (pathname === item.path || pathname.startsWith(`${item.path}/`)),
+    (item) => item.path !== '/' && (pathname === item.path || pathname.startsWith(`${item.path}/`)),
   );
   if (matchedItem) {
     return [{ label: rootLabel, to: '/' }, { label: translate(matchedItem.labelKey) }];

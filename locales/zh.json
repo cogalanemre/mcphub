@@ -1893,5 +1893,23 @@
     "searchPlaceholder": "搜索名称、标签、主机…",
     "empty": "保险库为空。",
     "noMatches": "没有符合筛选条件的条目。"
+  },
+  "wiki": {
+    "title": "Wiki",
+    "subtitle": "浏览 LLM wiki 文件夹。",
+    "files": "Wiki 文件",
+    "fileCount_one": "{{count}} 个文件",
+    "fileCount_other": "{{count}} 个文件",
+    "filter": "筛选文件",
+    "empty": "没有文件。",
+    "selectFile": "选择一个文件进行预览。",
+    "refresh": "刷新",
+    "download": "下载",
+    "frontmatter": "Frontmatter",
+    "binaryPreview": "无法预览此文件类型，请下载。",
+    "largePreview": "文件过大，无法预览，请下载。",
+    "requestFailed": "无法加载 wiki。",
+    "notConfigured": "Wiki 未配置。请设置 WIKI_RAW_CONFIG。",
+    "truncated": "仅列出前 20,000 个文件。"
   }
 }

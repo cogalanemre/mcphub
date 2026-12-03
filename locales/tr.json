@@ -1888,5 +1888,23 @@
     "searchPlaceholder": "Ad, etiket, host ara…",
     "empty": "Kasan boş.",
     "noMatches": "Filtrelere uyan kayıt yok."
+  },
+  "wiki": {
+    "title": "Wiki",
+    "subtitle": "LLM wiki klasörüne göz atın.",
+    "files": "Wiki dosyaları",
+    "fileCount_one": "{{count}} dosya",
+    "fileCount_other": "{{count}} dosya",
+    "filter": "Dosyaları filtrele",
+    "empty": "Dosya yok.",
+    "selectFile": "Önizlemek için bir dosya seçin.",
+    "refresh": "Yenile",
+    "download": "İndir",
+    "frontmatter": "Frontmatter",
+    "binaryPreview": "Bu dosya türü önizlenemiyor. İndir'i kullanın.",
+    "largePreview": "Bu dosya önizleme için çok büyük. İndir'i kullanın.",
+    "requestFailed": "Wiki yüklenemedi.",
+    "notConfigured": "Wiki yapılandırılmamış. WIKI_RAW_CONFIG ile bir wiki raw config dosyası gösterin.",
+    "truncated": "Yalnızca ilk 20.000 dosya listeleniyor."
   }
 }

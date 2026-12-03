@@ -1,0 +1,27 @@
+{
+  "outputDir": "/app/raw",
+  "slack": {
+    "server": "Slack",
+    "channels": ["C0B31H9HRU1"],
+    "backfillDays": 90,
+    "lookbackDays": 7,
+    "intervalMinutes": 30,
+    "threadRecheckHours": 24,
+    "requestDelayMs": 1000,
+    "timezone": "Europe/Istanbul",
+    "workspaceUrl": "https://pttemyazilim.slack.com",
+    "includeBotMessages": false,
+    "userGroups": {
+      "S08EHU5V6JJ": "discovery-ekibi"
+    },
+    "files": {
+      "enabled": true,
+      "maxBytes": 10485760,
+      "mimeTypes": ["image/", "application/pdf", "text/"]
+    },
+    "reactions": {
+      "userEmojis": ["white_check_mark", "x", "+1", "-1", "eyes"],
+      "userMaxCount": 5
+    }
+  }
+}

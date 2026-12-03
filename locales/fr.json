@@ -1889,5 +1889,23 @@
     "searchPlaceholder": "Rechercher nom, étiquette, hôte…",
     "empty": "Votre coffre est vide.",
     "noMatches": "Aucune entrée ne correspond aux filtres."
+  },
+  "wiki": {
+    "title": "Wiki",
+    "subtitle": "Parcourir le dossier du wiki LLM.",
+    "files": "Fichiers du wiki",
+    "fileCount_one": "{{count}} fichier",
+    "fileCount_other": "{{count}} fichiers",
+    "filter": "Filtrer les fichiers",
+    "empty": "Aucun fichier.",
+    "selectFile": "Sélectionnez un fichier pour l'aperçu.",
+    "refresh": "Actualiser",
+    "download": "Télécharger",
+    "frontmatter": "Frontmatter",
+    "binaryPreview": "Ce type de fichier ne peut pas être prévisualisé. Utilisez Télécharger.",
+    "largePreview": "Ce fichier est trop volumineux pour l'aperçu. Utilisez Télécharger.",
+    "requestFailed": "Le wiki n'a pas pu être chargé.",
+    "notConfigured": "Le wiki n'est pas configuré. Définissez WIKI_RAW_CONFIG.",
+    "truncated": "Seuls les 20 000 premiers fichiers sont listés."
   }
 }

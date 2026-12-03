@@ -34,6 +34,7 @@ const ActivityPage = lazy(() => import('./pages/ActivityPage'));
 const PromptsPage = lazy(() => import('./pages/PromptsPage'));
 const ResourcesPage = lazy(() => import('./pages/ResourcesPage'));
 const SkillsPage = lazy(() => import('./pages/SkillsPage'));
+const WikiPage = lazy(() => import('./pages/WikiPage'));
 
 // Helper component to redirect legacy cloud server routes to the local market page
 const CloudRedirect: React.FC = () => {
@@ -102,6 +103,7 @@ function App() {
                         {/* Admin / permission-gated routes */}
                         <Route element={<ProtectedRoute canAccess={canManageSkills} />}>
                           <Route path="/skills" element={<SkillsPage />} />
+                          <Route path="/wiki" element={<WikiPage />} />
                         </Route>
                         <Route element={<ProtectedRoute canAccess={canManageUsers} />}>
                           <Route path="/users" element={<UsersPage />} />

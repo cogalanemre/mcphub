@@ -196,10 +196,7 @@ import { createOAuthProvider, MCPHubOAuthProvider } from './mcpOAuthProvider.js'
 import { initSmartRoutingService, isSmartRoutingGroup } from './smartRoutingService.js';
 import { getActivityLoggingService } from './activityLoggingService.js';
 import { filterHostedTools } from './hostedAuthService.js';
-import {
-  formatErrorForLogging,
-  summarizeErrorForLogging,
-} from '../utils/serialization.js';
+import { formatErrorForLogging, summarizeErrorForLogging } from '../utils/serialization.js';
 import { addStdioErrorContext, observeStdioStderr } from '../utils/stdioDiagnostics.js';
 import {
   MCP_APPS_CAPABILITIES,
@@ -2237,7 +2234,8 @@ const callToolWithReconnect = async (
   dispatchStagingCall(
     serverInfo,
     toolParams,
-    (params) => callToolWithReconnectInner(serverInfo, params, options, maxRetries, isolated, extra),
+    (params) =>
+      callToolWithReconnectInner(serverInfo, params, options, maxRetries, isolated, extra),
     stagingAskUsername(extra),
   );
 
@@ -3815,7 +3813,8 @@ const resolveStagingTargets = async (group: string | undefined): Promise<Staging
     // Cheap pre-check: most routes have no staging server and must not pay a
     // config read per server on every tools/list.
     if (!serverInfo.config?.staging && !hasStagedTools(serverInfo.config ?? {})) continue;
-    const config = serverInfo.config ?? (await getServerDao().findById(serverInfo.name)) ?? undefined;
+    const config =
+      serverInfo.config ?? (await getServerDao().findById(serverInfo.name)) ?? undefined;
     if (!config || !hasStagedTools(config)) continue;
     const validation = validateSshServerConfig(config);
     if (!validation.ok) {
@@ -3865,10 +3864,11 @@ const resolveStagingTargets = async (group: string | undefined): Promise<Staging
         ? new Set(groupConfig.tools)
         : undefined;
       const staged: StagingToolTarget[] = Object.entries(config.tools ?? {})
-        .filter(([toolName, toolConfig]) =>
-          (!selectedTools || selectedTools.has(toolName)) &&
-          toolConfig?.enabled !== false &&
-          toolConfig.fileStaging?.enabled,
+        .filter(
+          ([toolName, toolConfig]) =>
+            (!selectedTools || selectedTools.has(toolName)) &&
+            toolConfig?.enabled !== false &&
+            toolConfig.fileStaging?.enabled,
         )
         .map(([toolName, toolConfig]) => ({
           toolName,
@@ -5314,4 +5314,36 @@ export const waitForServerConnect = async (
   } finally {
     if (timer) clearTimeout(timer);
   }
+};
+
+export const callServerTool = async (
+  serverName: string,
+  toolName: string,
+  args: Record<string, unknown>,
+): Promise<any> => {
+  const serverInfo = getServerByName(serverName);
+  if (!serverInfo) {
+    throw new Error(`Server not found: ${serverName}`);
+  }
+  if (serverInfo.enabled === false || serverInfo.config?.enabled === false) {
+    throw new Error(`Server is disabled: ${serverName}`);
+  }
+  if (hasPersonalAuthentication(serverInfo.config)) {
+    throw new Error(
+      `Server '${serverName}' uses personal credentials and cannot be called by a background job`,
+    );
+  }
+  if (serverInfo.status !== 'connected') {
+    if (serverInfo.config?.startOnDemand) {
+      await ensureServerReady(serverInfo);
+    } else {
+      throw new Error(`Server '${serverName}' is not connected (status: ${serverInfo.status})`);
+    }
+  }
+  return callToolWithReconnect(
+    serverInfo,
+    { name: toolName, arguments: args },
+    serverInfo.options || {},
+    1,
+  );
 };

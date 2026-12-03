@@ -1891,5 +1891,23 @@
     "searchPlaceholder": "Search name, tag, host…",
     "empty": "Your vault is empty.",
     "noMatches": "No entries match the filters."
+  },
+  "wiki": {
+    "title": "Wiki",
+    "subtitle": "Browse the LLM wiki folder.",
+    "files": "Wiki files",
+    "fileCount_one": "{{count}} file",
+    "fileCount_other": "{{count}} files",
+    "filter": "Filter files",
+    "empty": "No files.",
+    "selectFile": "Select a file to preview it.",
+    "refresh": "Refresh",
+    "download": "Download",
+    "frontmatter": "Frontmatter",
+    "binaryPreview": "This file type cannot be previewed. Use Download.",
+    "largePreview": "This file is too large to preview. Use Download.",
+    "requestFailed": "The wiki could not be loaded.",
+    "notConfigured": "The wiki is not configured. Set WIKI_RAW_CONFIG to a wiki raw config file.",
+    "truncated": "Only the first 20,000 files are listed."
   }
 }

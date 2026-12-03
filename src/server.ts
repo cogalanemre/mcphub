@@ -15,9 +15,11 @@ import {
   cleanupAllServers,
   drainStdioTerminations,
   reconcileReplicaServers,
+  callServerTool,
   STDIO_TERMINATION_DRAIN_BUDGET_MS,
 } from './services/mcpService.js';
 import { startReplicaSync, stopReplicaSync } from './services/replicaService.js';
+import { startWikiRawScheduler, stopWikiRawScheduler } from './services/wikiRaw/scheduler.js';
 import { replicaRequestContext } from './middlewares/replicaConfig.js';
 import { isReplicaMode } from './utils/replicaMode.js';
 import { initMiddlewares } from './middlewares/index.js';
@@ -235,6 +237,7 @@ export class AppServer {
             handleMcpOtherRequest,
           );
           await startReplicaSync(reconcileReplicaServers);
+          if (!isReplicaMode()) startWikiRawScheduler(callServerTool);
         })
         .catch((error) => {
           logger.error('Error initializing MCP server', safeStringify({ error }));
@@ -356,6 +359,7 @@ export class AppServer {
   async shutdown(): Promise<void> {
     logger.log('[SHUTDOWN] Starting graceful shutdown...');
     await stopReplicaSync();
+    stopWikiRawScheduler();
 
     // Stop accepting new connections while existing requests finish within the grace period.
     const httpShutdown = this.server
@@ -388,7 +392,9 @@ export class AppServer {
     // Hand the staging lock back before the process exits: the next instance
     // would otherwise refuse to start until the heartbeat staleness window.
     try {
-      const { releaseAllStagingProcessLocks } = await import('./services/fileStaging/processLock.js');
+      const { releaseAllStagingProcessLocks } = await import(
+        './services/fileStaging/processLock.js'
+      );
       await releaseAllStagingProcessLocks();
     } catch (error) {
       logger.error('[SHUTDOWN] Error releasing the staging lock', safeStringify({ error }));

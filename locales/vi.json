@@ -1891,5 +1891,23 @@
     "searchPlaceholder": "Tìm tên, thẻ, host…",
     "empty": "Kho của bạn đang trống.",
     "noMatches": "Không có mục nào khớp bộ lọc."
+  },
+  "wiki": {
+    "title": "Wiki",
+    "subtitle": "Duyệt thư mục wiki LLM.",
+    "files": "Tệp wiki",
+    "fileCount_one": "{{count}} tệp",
+    "fileCount_other": "{{count}} tệp",
+    "filter": "Lọc tệp",
+    "empty": "Không có tệp.",
+    "selectFile": "Chọn một tệp để xem trước.",
+    "refresh": "Làm mới",
+    "download": "Tải xuống",
+    "frontmatter": "Frontmatter",
+    "binaryPreview": "Không thể xem trước loại tệp này. Hãy tải xuống.",
+    "largePreview": "Tệp quá lớn để xem trước. Hãy tải xuống.",
+    "requestFailed": "Không thể tải wiki.",
+    "notConfigured": "Wiki chưa được cấu hình. Đặt WIKI_RAW_CONFIG.",
+    "truncated": "Chỉ liệt kê 20.000 tệp đầu tiên."
   }
 }
