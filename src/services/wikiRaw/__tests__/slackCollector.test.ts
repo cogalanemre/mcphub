@@ -449,11 +449,23 @@ describe('SlackCollector', () => {
       '### DM with Ali Veli',
       '- **ID:** D1',
       '- **Type:** Direct Message',
+      '- **User ID:** U1',
+      '- **Archived:** No',
+      '',
+      '### DM with Jira',
+      '- **ID:** D2',
+      '- **Type:** Direct Message',
+      '- **User ID:** U2',
       '- **Archived:** No',
     ].join('\n');
     const read: unknown[] = [];
     const callTool = async (tool: string, args: Record<string, unknown>) => {
       if (tool === 'slack_list_user_channels') return text({ result: list });
+      if (tool === 'slack_read_user_profile') {
+        return text({
+          result: `User ID: ${args.user_id}\nBot: ${args.user_id === 'U2' ? 'Yes' : 'No'}\n`,
+        });
+      }
       if (tool === 'slack_read_channel') {
         read.push(args.channel_id);
         return text({
@@ -481,6 +493,7 @@ describe('SlackCollector', () => {
       fs.readFileSync(path.join(dir, '_index/slack-channels.json'), 'utf8'),
     ).channels;
     expect(channels.D1).toMatchObject({ collected: true, folder: 'slack/dm-Ali-Veli' });
+    expect(channels.D2).toMatchObject({ user_id: 'U2', bot: true, collected: false });
     expect(channels.C9.collected).toBe(false);
   });
 });

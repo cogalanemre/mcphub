@@ -72,6 +72,8 @@ interface ChannelIndexEntry {
   name: string;
   type?: string;
   archived?: boolean;
+  user_id?: string;
+  bot?: boolean;
   collected: boolean;
   folder?: string;
 }
@@ -273,7 +275,7 @@ export class SlackCollector {
     const ids = new Set(this.config.channels);
     if (this.config.directMessages) {
       for (const [id, entry] of Object.entries(this.channelIndex.channels)) {
-        if (entry.type && DIRECT_MESSAGE_TYPES.has(entry.type)) ids.add(id);
+        if (this.isCollected(id, entry)) ids.add(id);
       }
     }
     return Array.from(ids);
@@ -282,7 +284,10 @@ export class SlackCollector {
   private isCollected(channelId: string, entry: ChannelIndexEntry): boolean {
     return (
       this.config.channels.includes(channelId) ||
-      (this.config.directMessages && !!entry.type && DIRECT_MESSAGE_TYPES.has(entry.type))
+      (this.config.directMessages &&
+        !!entry.type &&
+        DIRECT_MESSAGE_TYPES.has(entry.type) &&
+        !entry.bot)
     );
   }
 
@@ -315,6 +320,7 @@ export class SlackCollector {
             name: info.name,
             type: info.type,
             archived: info.archived,
+            ...(info.userId ? { user_id: info.userId } : {}),
             collected: false,
           });
         }
@@ -333,12 +339,41 @@ export class SlackCollector {
     for (const [id, entry] of listed) {
       const previous = this.channelIndex.channels[id];
       if (previous?.folder) entry.folder = previous.folder;
+      if (entry.user_id) {
+        const bot =
+          previous?.user_id === entry.user_id && previous.bot !== undefined
+            ? previous.bot
+            : await this.isBotUser(entry.user_id);
+        if (bot !== undefined) entry.bot = bot;
+      }
       entry.collected = this.isCollected(id, entry);
     }
     this.channelIndex.channels = Object.fromEntries(
       Array.from(listed).sort(([, a], [, b]) => a.name.localeCompare(b.name)),
     );
     this.channelIndex.refreshed_at = this.runAt.toISOString();
+  }
+
+  private async isBotUser(userId: string): Promise<boolean | undefined> {
+    if (userId === 'USLACKBOT') return true;
+    try {
+      const payload = parseToolPayload(
+        await this.call('slack_read_user_profile', { user_id: userId }),
+      );
+      const text =
+        typeof payload.result === 'string'
+          ? payload.result
+          : typeof payload.text === 'string'
+            ? payload.text
+            : '';
+      const flag = text.match(/^Bot:[ \t]*(Yes|No)\b/im)?.[1];
+      return flag ? flag.toLowerCase() === 'yes' : undefined;
+    } catch (error) {
+      this.changes.warnings.push(
+        `user ${userId} bot lookup failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return undefined;
+    }
   }
 
   private recordChannel(channelId: string, name: string | undefined, folder: string): void {

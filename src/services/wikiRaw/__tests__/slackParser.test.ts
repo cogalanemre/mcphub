@@ -210,7 +210,7 @@ describe('slackParser', () => {
       nextCursor: 'abc=',
       channels: [
         { id: 'C1', name: 'genel', type: 'Public Channel', archived: true },
-        { id: 'D1', name: 'dm-Özgür İnce', type: 'Direct Message', archived: false },
+        { id: 'D1', name: 'dm-Özgür İnce', type: 'Direct Message', archived: false, userId: 'U1' },
         { id: 'C2', name: 'mpdm-ali.veli--can.kaya', type: 'Group DM', archived: false },
       ],
     });

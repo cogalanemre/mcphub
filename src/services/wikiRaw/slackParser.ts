@@ -266,6 +266,7 @@ export interface SlackChannelInfo {
   name: string;
   type: string;
   archived: boolean;
+  userId?: string;
 }
 
 export const parseChannelList = (
@@ -293,11 +294,13 @@ export const parseChannelList = (
             .join('--')}`
         : title.match(/^#?(\S+)/)?.[1];
     if (!name || !id) continue;
+    const userId = block.match(/^- \*\*User ID:\*\* ([UW][A-Z0-9]+)/m)?.[1];
     channels.push({
       id,
       name,
       type,
       archived: /^- \*\*Archived:\*\* Yes/m.test(block),
+      ...(userId ? { userId } : {}),
     });
   }
   return { channels, nextCursor: parseCursor(text) };
