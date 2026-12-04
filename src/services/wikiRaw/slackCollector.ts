@@ -86,6 +86,7 @@ interface ChannelIndex {
 
 const CHANNEL_INDEX_REFRESH_MS = 24 * 60 * 60 * 1000;
 const CHANNEL_LIST_MAX_PAGES = 50;
+const SLACK_SYSTEM_USERS = new Set(['USLACKBOT', 'USLACK']);
 const DIRECT_MESSAGE_TYPES = new Set(['Direct Message', 'Group DM']);
 
 export interface SlackCollectorDeps {
@@ -340,8 +341,9 @@ export class SlackCollector {
       const previous = this.channelIndex.channels[id];
       if (previous?.folder) entry.folder = previous.folder;
       if (entry.user_id) {
-        const bot =
-          previous?.user_id === entry.user_id && previous.bot !== undefined
+        const bot = SLACK_SYSTEM_USERS.has(entry.user_id)
+          ? true
+          : previous?.user_id === entry.user_id && previous.bot !== undefined
             ? previous.bot
             : await this.isBotUser(entry.user_id);
         if (bot !== undefined) entry.bot = bot;
@@ -355,7 +357,6 @@ export class SlackCollector {
   }
 
   private async isBotUser(userId: string): Promise<boolean | undefined> {
-    if (userId === 'USLACKBOT') return true;
     try {
       const payload = parseToolPayload(
         await this.call('slack_read_user_profile', { user_id: userId }),
