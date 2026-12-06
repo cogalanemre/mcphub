@@ -240,6 +240,34 @@ describe('consumeChallengeToken', () => {
   });
 });
 
+describe('startPasskeyAuthentication', () => {
+  it('offers every discoverable passkey without a hint', async () => {
+    const { options } = await startPasskeyAuthentication(rp);
+    expect(options.allowCredentials).toBeUndefined();
+    expect(mockDao.findByCredentialId).not.toHaveBeenCalled();
+  });
+
+  it('names the hinted passkey when it is registered for this RP', async () => {
+    mockDao.findByCredentialId.mockResolvedValue(passkey());
+    const { options } = await startPasskeyAuthentication(rp, 'credential');
+    expect(mockDao.findByCredentialId).toHaveBeenCalledWith('credential');
+    expect(options.allowCredentials).toEqual([
+      { id: 'credential', type: 'public-key', transports: ['internal'] },
+    ]);
+  });
+
+  it.each([
+    ['an unknown credential', 'credential', null],
+    ['a credential for another RP', 'credential', passkey({ rpId: 'other.example.test' })],
+    ['a non-string hint', 42, passkey()],
+    ['an oversized hint', 'a'.repeat(2049), passkey()],
+  ])('ignores %s', async (_label, hint, stored) => {
+    mockDao.findByCredentialId.mockResolvedValue(stored);
+    const { options } = await startPasskeyAuthentication(rp, hint);
+    expect(options.allowCredentials).toBeUndefined();
+  });
+});
+
 describe('listActivePasskeys', () => {
   it('keeps passkeys of the current password and removes outdated ones', async () => {
     const current = passkey();

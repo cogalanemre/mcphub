@@ -58,7 +58,7 @@ declare namespace chrome {
       url?: string | string[];
     }): Promise<Tab[]>;
     function create(properties: { url: string; active?: boolean }): Promise<Tab>;
-    function update(tabId: number, properties: { active?: boolean }): Promise<Tab | undefined>;
+    function update(tabId: number, properties: { active?: boolean; url?: string }): Promise<Tab | undefined>;
     function get(tabId: number): Promise<Tab>;
     function getCurrent(): Promise<Tab | undefined>;
     const onUpdated: {

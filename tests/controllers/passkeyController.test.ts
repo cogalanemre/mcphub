@@ -482,10 +482,19 @@ describe('createPasskeyLoginOptions', () => {
     });
     const res = await call(createPasskeyLoginOptions, { user: undefined });
     expect(res.body).toEqual({ success: true, options: { challenge: 'abc' }, challengeToken: 't' });
-    expect(startAuthenticationMock).toHaveBeenCalledWith({
-      rpId: 'hub.example.test',
-      origin: ORIGIN,
-    });
+    expect(startAuthenticationMock).toHaveBeenCalledWith(
+      { rpId: 'hub.example.test', origin: ORIGIN },
+      undefined,
+    );
+  });
+
+  it('passes the remembered credential on to the service', async () => {
+    startAuthenticationMock.mockResolvedValue({ options: {}, challengeToken: 't' });
+    await call(createPasskeyLoginOptions, { user: undefined, body: { credentialId: 'cred' } });
+    expect(startAuthenticationMock).toHaveBeenCalledWith(
+      { rpId: 'hub.example.test', origin: ORIGIN },
+      'cred',
+    );
   });
 
   it('answers 500 when issuing fails', async () => {

@@ -18,7 +18,7 @@
     "message": "Save"
   },
   "connectHint": {
-    "message": "Sign in to the MCPHub dashboard with your password or passkey, then connect."
+    "message": "Connect opens the MCPHub sign-in page and asks for your passkey. Once you are signed in, open this window again."
   },
   "connect": {
     "message": "Connect"

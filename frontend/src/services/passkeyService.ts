@@ -36,9 +36,31 @@ export type PasskeySignInResult =
   | (AuthResponse & { success: true })
   | { success: false; error?: PasskeyCeremonyError; code?: string; message?: string };
 
+const LAST_PASSKEY_KEY = 'mcphub_last_passkey';
+
+const readLastPasskey = (): string | null => {
+  try {
+    return localStorage.getItem(LAST_PASSKEY_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const writeLastPasskey = (credentialId: string | null): void => {
+  try {
+    if (credentialId) localStorage.setItem(LAST_PASSKEY_KEY, credentialId);
+    else localStorage.removeItem(LAST_PASSKEY_KEY);
+  } catch {
+    return;
+  }
+};
+
 export const signInWithPasskey = async (): Promise<PasskeySignInResult> => {
-  const start =
-    await apiPost<CeremonyStart<PublicKeyCredentialRequestOptionsJSON>>('/auth/passkey/options');
+  const lastPasskey = readLastPasskey();
+  const start = await apiPost<CeremonyStart<PublicKeyCredentialRequestOptionsJSON>>(
+    '/auth/passkey/options',
+    lastPasskey ? { credentialId: lastPasskey } : undefined,
+  );
   if (!start.success || !start.options || !start.challengeToken) {
     return { success: false, message: start.message };
   }
@@ -47,6 +69,7 @@ export const signInWithPasskey = async (): Promise<PasskeySignInResult> => {
   try {
     response = await startAuthentication({ optionsJSON: start.options });
   } catch (error) {
+    if (start.options.allowCredentials?.length) writeLastPasskey(null);
     return { success: false, error: classifyCeremonyError(error) };
   }
 
@@ -55,9 +78,11 @@ export const signInWithPasskey = async (): Promise<PasskeySignInResult> => {
     response,
   });
   if (result.success && result.token) {
+    writeLastPasskey(response.id);
     setToken(result.token);
     return { ...result, success: true };
   }
+  if (result.code === 'passkey_login_failed') writeLastPasskey(null);
   return { success: false, code: result.code, message: result.message };
 };
 

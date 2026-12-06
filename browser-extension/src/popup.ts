@@ -224,12 +224,14 @@ const connect = async (): Promise<void> => {
     await renderForActiveTab(hub, token);
     return;
   }
+  await clearSession();
+  const loginUrl = `${hub.baseUrl}/login?passkey=1`;
   const [tab] = await dashboardTabs(hub);
   if (tab?.id !== undefined) {
-    await chrome.tabs.update(tab.id, { active: true });
+    await chrome.tabs.update(tab.id, { active: true, url: loginUrl });
     await chrome.windows.update(tab.windowId, { focused: true });
   } else {
-    await chrome.tabs.create({ url: `${hub.baseUrl}/` });
+    await chrome.tabs.create({ url: loginUrl });
   }
   window.close();
 };

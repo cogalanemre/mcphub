@@ -286,14 +286,37 @@ export const finishPasskeyRegistration = async (
   return { status: 'ok', passkey };
 };
 
+const MAX_CREDENTIAL_ID_LENGTH = 2048;
+
+const preferredCredential = async (
+  rp: PasskeyRelyingParty,
+  credentialId: unknown,
+): Promise<UserPasskey | null> => {
+  if (
+    typeof credentialId !== 'string' ||
+    !credentialId ||
+    credentialId.length > MAX_CREDENTIAL_ID_LENGTH
+  ) {
+    return null;
+  }
+  const passkey = await getPasskeyDao().findByCredentialId(credentialId);
+  return passkey?.rpId === rp.rpId ? passkey : null;
+};
+
 export const startPasskeyAuthentication = async (
   rp: PasskeyRelyingParty,
+  preferredCredentialId?: unknown,
 ): Promise<{ options: PublicKeyCredentialRequestOptionsJSON; challengeToken: string }> => {
-  // No allowCredentials: the browser offers the discoverable credentials it holds
-  // for this RP, so the user does not type a username first.
+  // Without a usable hint there is no allowCredentials: the browser offers the
+  // discoverable credentials it holds for this RP, so the user does not type a
+  // username first.
+  const preferred = await preferredCredential(rp, preferredCredentialId);
   const options = await generateAuthenticationOptions({
     rpID: rp.rpId,
     userVerification: 'required',
+    allowCredentials: preferred
+      ? [{ id: preferred.credentialId, transports: preferred.transports ?? undefined }]
+      : undefined,
   });
   const challengeToken = issueChallengeToken({
     ceremony: 'authentication',

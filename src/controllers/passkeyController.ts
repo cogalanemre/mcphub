@@ -216,7 +216,10 @@ export const createPasskeyLoginOptions = async (req: Request, res: Response): Pr
       fail(req, res, 400, 'api.errors.passkey_origin_invalid');
       return;
     }
-    const { options, challengeToken } = await startPasskeyAuthentication(rp);
+    const { options, challengeToken } = await startPasskeyAuthentication(
+      rp,
+      req.body?.credentialId,
+    );
     res.json({ success: true, options, challengeToken });
   } catch (error) {
     logger.error('Failed to start passkey sign-in:', error);

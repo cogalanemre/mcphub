@@ -1,5 +1,5 @@
 import { useBranding } from '@/contexts/BrandingContext';
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BookOpen, AlertCircle, KeyRound } from 'lucide-react';
@@ -53,6 +53,8 @@ const LoginPage: React.FC = () => {
   });
   const [oidcProviderId, setOidcProviderId] = useState<string>('oidc');
   const [showDefaultPasswordWarning, setShowDefaultPasswordWarning] = useState(false);
+  const [providersLoaded, setProvidersLoaded] = useState(false);
+  const autoPasskeyStarted = useRef(false);
   const { login, loginWithPasskey, register, auth } = useAuth();
   const [passkeySupport] = useState(passkeysSupported);
   const location = useLocation();
@@ -61,6 +63,10 @@ const LoginPage: React.FC = () => {
     const params = new URLSearchParams(location.search);
     return sanitizeReturnUrl(params.get('returnUrl'));
   }, [location.search]);
+  const autoPasskeyRequested = useMemo(
+    () => new URLSearchParams(location.search).get('passkey') === '1',
+    [location.search],
+  );
 
   const isServerUnavailableError = useCallback((message?: string) => {
     if (!message) return false;
@@ -135,7 +141,7 @@ const LoginPage: React.FC = () => {
         oidc: betterAuth.providers?.oidc?.enabled === true,
       });
     };
-    loadAuthProviders();
+    loadAuthProviders().finally(() => setProvidersLoaded(true));
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -236,6 +242,21 @@ const LoginPage: React.FC = () => {
   const showPasskey = passkeySupport && !passwordLoginDisabled && !registering;
   const showAlternatives =
     showPasskey || socialProviders.google || socialProviders.github || socialProviders.oidc;
+
+  useEffect(() => {
+    if (
+      !autoPasskeyRequested ||
+      autoPasskeyStarted.current ||
+      !providersLoaded ||
+      auth.loading ||
+      auth.isAuthenticated ||
+      !showPasskey
+    ) {
+      return;
+    }
+    autoPasskeyStarted.current = true;
+    void handlePasskeyLogin();
+  });
 
   const handleCloseWarning = () => {
     setShowDefaultPasswordWarning(false);

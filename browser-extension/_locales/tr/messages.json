@@ -18,7 +18,7 @@
     "message": "Kaydet"
   },
   "connectHint": {
-    "message": "MCPHub dashboard'a şifre veya passkey ile giriş yapın, sonra bağlanın."
+    "message": "Bağlan, MCPHub giriş sayfasını açıp passkey ister. Giriş yaptıktan sonra bu pencereyi tekrar açın."
   },
   "connect": {
     "message": "Bağlan"
