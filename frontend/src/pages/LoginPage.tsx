@@ -7,7 +7,11 @@ import { useAuth } from '../contexts/AuthContext';
 import { getToken } from '../services/authService';
 import { getPublicConfig } from '../services/configService';
 import { createBetterAuthClient, startOidcLogin } from '../services/betterAuthClient';
-import { passkeysSupported } from '../services/passkeyService';
+import {
+  forgetLastPasskey,
+  hasRememberedPasskey,
+  passkeysSupported,
+} from '../services/passkeyService';
 import { getBasePath } from '../utils/runtime';
 import ThemeSwitch from '@/components/ui/ThemeSwitch';
 import LanguageSwitch from '@/components/ui/LanguageSwitch';
@@ -64,7 +68,8 @@ const LoginPage: React.FC = () => {
     return sanitizeReturnUrl(params.get('returnUrl'));
   }, [location.search]);
   const autoPasskeyRequested = useMemo(
-    () => new URLSearchParams(location.search).get('passkey') === '1',
+    () =>
+      new URLSearchParams(location.search).get('passkey') === '1' || hasRememberedPasskey(),
     [location.search],
   );
 
@@ -165,6 +170,7 @@ const LoginPage: React.FC = () => {
       }
       const result = await login(username, password);
       if (result.success) {
+        forgetLastPasskey();
         if (result.isUsingDefaultPassword) setShowDefaultPasswordWarning(true);
         else redirectAfterLogin();
       } else {
@@ -186,6 +192,7 @@ const LoginPage: React.FC = () => {
   const handleSocialLogin = async (provider: SocialProvider) => {
     setSocialError(null);
     setSocialLoading(provider);
+    forgetLastPasskey();
     try {
       if (provider === 'oidc') {
         await startOidcLogin({

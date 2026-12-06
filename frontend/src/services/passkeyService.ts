@@ -55,6 +55,10 @@ const writeLastPasskey = (credentialId: string | null): void => {
   }
 };
 
+export const hasRememberedPasskey = (): boolean => readLastPasskey() !== null;
+
+export const forgetLastPasskey = (): void => writeLastPasskey(null);
+
 export const signInWithPasskey = async (): Promise<PasskeySignInResult> => {
   const lastPasskey = readLastPasskey();
   const start = await apiPost<CeremonyStart<PublicKeyCredentialRequestOptionsJSON>>(
