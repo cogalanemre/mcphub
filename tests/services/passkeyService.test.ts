@@ -256,6 +256,18 @@ describe('startPasskeyAuthentication', () => {
     ]);
   });
 
+  it('asks only this device for a passkey it holds, so Chrome skips the provider picker', async () => {
+    mockDao.findByCredentialId.mockResolvedValue(passkey({ transports: ['hybrid', 'internal'] }));
+    const { options } = await startPasskeyAuthentication(rp, 'credential');
+    expect(options.allowCredentials?.[0].transports).toEqual(['internal']);
+  });
+
+  it('keeps the stored transports of a passkey held elsewhere', async () => {
+    mockDao.findByCredentialId.mockResolvedValue(passkey({ transports: ['hybrid', 'usb'] }));
+    const { options } = await startPasskeyAuthentication(rp, 'credential');
+    expect(options.allowCredentials?.[0].transports).toEqual(['hybrid', 'usb']);
+  });
+
   it.each([
     ['an unknown credential', 'credential', null],
     ['a credential for another RP', 'credential', passkey({ rpId: 'other.example.test' })],

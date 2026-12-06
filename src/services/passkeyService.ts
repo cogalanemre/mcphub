@@ -315,7 +315,14 @@ export const startPasskeyAuthentication = async (
     rpID: rp.rpId,
     userVerification: 'required',
     allowCredentials: preferred
-      ? [{ id: preferred.credentialId, transports: preferred.transports ?? undefined }]
+      ? [
+          {
+            id: preferred.credentialId,
+            transports: preferred.transports?.includes('internal')
+              ? ['internal']
+              : (preferred.transports ?? undefined),
+          },
+        ]
       : undefined,
   });
   const challengeToken = issueChallengeToken({
