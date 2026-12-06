@@ -35,11 +35,6 @@
     "userGroups": {
       "S08EHU5V6JJ": "discovery-ekibi"
     },
-    "files": {
-      "enabled": true,
-      "maxBytes": 10485760,
-      "mimeTypes": ["image/", "application/pdf", "text/"]
-    },
     "reactions": {
       "userEmojis": [
         "white_check_mark",
@@ -53,5 +48,21 @@
       ],
       "userMaxCount": 5
     }
+  },
+  "db": {
+    "server": "DataGrip",
+    "projectPath": "/Users/you/DataGripProjects/MySQL",
+    "intervalMinutes": 1440,
+    "requestDelayMs": 200,
+    "connections": [],
+    "excludeConnections": [],
+    "excludeDatabases": [],
+    "excludeObjects": [],
+    "labels": {},
+    "mongoMaxFields": 300,
+    "redisMaxKeys": 5000,
+    "redisScanCount": 1000,
+    "redisMaxPatterns": 200,
+    "redisMaxDistinct": 20
   }
 }

@@ -5,8 +5,6 @@ import { parseWikiRawConfig } from '../config.js';
 import { SlackCollector } from '../slackCollector.js';
 import { RawStore } from '../store.js';
 
-const PNG_BASE64 = Buffer.from('fake-png').toString('base64');
-
 const text = (payload: unknown) => ({ content: [{ type: 'text', text: JSON.stringify(payload) }] });
 
 interface FakeSlack {
@@ -70,7 +68,7 @@ describe('SlackCollector', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it('writes thread, day and asset files and tracks changes across runs', async () => {
+  it('writes thread and day files and tracks changes across runs', async () => {
     const config = parseWikiRawConfig({
       outputDir: dir,
       slack: {
@@ -98,13 +96,6 @@ describe('SlackCollector', () => {
           return text({
             result: ':white_check_mark: × 2 — Ali (U4), Can (U5)\n:rocket: × 1 — Ali (U4)',
           });
-        case 'slack_read_file':
-          return {
-            content: [
-              { type: 'text', text: 'File ID: F1' },
-              { type: 'image', data: PNG_BASE64, mimeType: 'image/png' },
-            ],
-          };
         default:
           throw new Error(`unexpected tool ${tool}`);
       }
@@ -120,7 +111,7 @@ describe('SlackCollector', () => {
     const first = await collector().run();
     const threadFile = 'slack/test-kanal/2026-12-03-1796299200.000100.md';
     const dayFile = 'slack/test-kanal/2026-12-03.md';
-    expect(first.added.sort()).toEqual(['slack/_assets/F1.png', dayFile, threadFile].sort());
+    expect(first.added.sort()).toEqual([dayFile, threadFile].sort());
     expect(first.warnings).toEqual([]);
 
     const backfillCall = calls.find((call) => call.tool === 'slack_read_channel')!;
@@ -147,13 +138,12 @@ describe('SlackCollector', () => {
     expect(day).toContain(
       [
         '[14:00 1796295600.000200] Mehmet: yeni review akışı',
-        '  files: ![shot.png](../_assets/F1.png)',
+        '  files: shot.png (image/png)',
         '  reactions: white_check_mark 2 (Ali, Can), rocket 1',
       ].join('\n'),
     );
-    expect(fs.readFileSync(path.join(dir, 'slack/_assets/F1.png'))).toEqual(
-      Buffer.from('fake-png'),
-    );
+    expect(fs.existsSync(path.join(dir, 'slack/_assets'))).toBe(false);
+    expect(calls.some((call) => call.tool === 'slack_read_file')).toBe(false);
 
     const index = JSON.parse(
       fs.readFileSync(path.join(dir, '_index/slack-messages.json'), 'utf8'),
@@ -171,7 +161,7 @@ describe('SlackCollector', () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(dir, '_manifest.json'), 'utf8'));
     expect(manifest.files[threadFile]).toMatchObject({ source: 'slack', deleted: false });
     const logAfterFirst = fs.readFileSync(path.join(dir, 'log.md'), 'utf8');
-    expect(logAfterFirst).toContain('slack sync | added 3, updated 0, deleted 0, warnings 0');
+    expect(logAfterFirst).toContain('slack sync | added 2, updated 0, deleted 0, warnings 0');
 
     calls.length = 0;
     now = new Date('2026-12-03T13:30:00Z');

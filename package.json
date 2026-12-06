@@ -101,6 +101,7 @@
     "reflect-metadata": "^0.2.2",
     "tough-cookie": "^6.0.2",
     "tree-kill": "^1.2.2",
+    "turndown": "^7.2.5",
     "typeorm": "^1.1.0",
     "undici": "^7.28.0",
     "uuid": "^14.0.0"
@@ -130,6 +131,7 @@
     "@types/react": "^19.1.11",
     "@types/react-dom": "^19.1.7",
     "@types/supertest": "^7.2.0",
+    "@types/turndown": "^5.0.6",
     "@types/uuid": "^11.0.0",
     "@typescript-eslint/eslint-plugin": "^8.61.1",
     "@typescript-eslint/parser": "^8.68.0",

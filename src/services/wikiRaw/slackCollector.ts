@@ -1,4 +1,3 @@
-import path from 'path';
 import { WikiRawSlackConfig } from './config.js';
 import {
   findUnresolvedUserIds,
@@ -48,7 +47,6 @@ interface ChannelState {
 interface SlackState {
   version: 1;
   channels: Record<string, ChannelState>;
-  assets: Record<string, string>;
   users?: Record<string, string>;
 }
 
@@ -99,18 +97,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RETRIES = 3;
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-const MIME_EXTENSIONS: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/gif': 'gif',
-  'image/webp': 'webp',
-  'image/svg+xml': 'svg',
-  'application/pdf': 'pdf',
-  'text/plain': 'txt',
-  'text/csv': 'csv',
-  'text/markdown': 'md',
-};
 
 export const localDate = (date: Date, timeZone: string): string =>
   new Intl.DateTimeFormat('en-CA', {
@@ -221,7 +207,6 @@ export class SlackCollector {
     this.state = this.store.readState<SlackState>('slack') ?? {
       version: 1,
       channels: {},
-      assets: {},
     };
     this.index = this.store.readData<MessageIndex>(SLACK_MESSAGE_INDEX) ?? {
       version: 1,
@@ -482,7 +467,7 @@ export class SlackCollector {
               date,
               message_count: dayMessages.length,
             },
-            body: this.renderMessages(channelId, date, dayMessages, relPath),
+            body: this.renderMessages(channelId, date, dayMessages),
           },
           this.runAt,
         ),
@@ -596,7 +581,7 @@ export class SlackCollector {
             span: `${first.date} ${first.time} – ${last.date} ${last.time} ${last.offset}`,
             reply_count: kept.filter((message) => message.ts !== parent.ts).length,
           },
-          body: this.renderMessages(channelId, date, kept, relPath),
+          body: this.renderMessages(channelId, date, kept),
         },
         this.runAt,
       ),
@@ -629,7 +614,6 @@ export class SlackCollector {
   ): Promise<void> {
     await this.resolveUsers(messages);
     for (const message of messages) await this.resolveReactionUsers(channelId, channel, message);
-    await this.downloadFiles(messages);
   }
 
   private async resolveUsers(messages: SlackMessage[]): Promise<void> {
@@ -714,74 +698,11 @@ export class SlackCollector {
     }
   }
 
-  private fileAllowed(file: SlackFileRef): boolean {
-    if (!this.config.files.enabled) return false;
-    if (file.sizeBytes !== null && file.sizeBytes > this.config.files.maxBytes) return false;
-    return this.config.files.mimeTypes.some((prefix) => file.mimeType.startsWith(prefix));
-  }
-
-  private assetPath(file: SlackFileRef): string {
-    const fromName = path.extname(file.name).replace('.', '').toLowerCase();
-    const ext =
-      MIME_EXTENSIONS[file.mimeType] ?? (/^[a-z0-9]{1,8}$/.test(fromName) ? fromName : 'bin');
-    return `slack/_assets/${file.id}.${ext}`;
-  }
-
-  private async downloadFiles(messages: SlackMessage[]): Promise<void> {
-    for (const file of messages.flatMap((message) => message.files)) {
-      if (!this.fileAllowed(file)) continue;
-      const known = this.state.assets[file.id];
-      if (known && this.store.exists(known)) continue;
-      try {
-        const result = await this.call('slack_read_file', { file_id: file.id });
-        const data = this.extractFileData(result);
-        if (!data) {
-          this.changes.warnings.push(`file ${file.id} (${file.name}) returned no content`);
-          continue;
-        }
-        if (data.length > this.config.files.maxBytes) continue;
-        const relPath = this.assetPath(file);
-        this.store.writeAsset(relPath, data);
-        this.state.assets[file.id] = relPath;
-        this.changes.added.push(relPath);
-      } catch (error) {
-        this.changes.warnings.push(
-          `file ${file.id} (${file.name}) failed: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
-  }
-
-  private extractFileData(result: any): Buffer | null {
-    const content: any[] = Array.isArray(result?.content) ? result.content : [];
-    for (const item of content) {
-      if (item?.type === 'image' && typeof item.data === 'string') {
-        return Buffer.from(item.data, 'base64');
-      }
-      if (item?.type === 'resource' && item.resource) {
-        if (typeof item.resource.blob === 'string')
-          return Buffer.from(item.resource.blob, 'base64');
-        if (typeof item.resource.text === 'string') return Buffer.from(item.resource.text, 'utf8');
-      }
-    }
-    for (const item of content) {
-      if (item?.type !== 'text' || typeof item.text !== 'string') continue;
-      const match = item.text.match(/<(file_content_[0-9a-f]+)>\n?([\s\S]*?)\n?<\/\1>/);
-      if (match) return Buffer.from(match[2], 'utf8');
-    }
-    return null;
-  }
-
   private nonEmptyLines(text: string): string[] {
     return text.split('\n').filter((line) => line.trim() !== '');
   }
 
-  private renderMessage(
-    channelId: string,
-    fileDate: string,
-    message: SlackMessage,
-    relPath: string,
-  ): string[] {
+  private renderMessage(channelId: string, fileDate: string, message: SlackMessage): string[] {
     const context = this.formatContext();
     const at = localTime(tsToDate(message.ts), this.config.timezone);
     const stamp = at.date === fileDate ? at.time : `${at.date} ${at.time}`;
@@ -800,12 +721,7 @@ export class SlackCollector {
       lines.push(`  > forwarded · ${forward.author}`, ...body.map((line) => `  > ${line}`));
     }
     if (message.files.length > 0) {
-      const files = message.files.map((file) => {
-        const asset = this.state.assets[file.id];
-        if (!asset || !this.store.exists(asset)) return `${file.name} (indirilmedi)`;
-        const link = path.posix.relative(path.posix.dirname(relPath), asset);
-        return `${file.mimeType.startsWith('image/') ? '!' : ''}[${file.name}](${link})`;
-      });
+      const files = message.files.map((file) => `${file.name} (${file.mimeType})`);
       lines.push(`  files: ${files.join(', ')}`);
     }
     if (message.reactions.length > 0) {
@@ -837,15 +753,8 @@ export class SlackCollector {
     return lines;
   }
 
-  private renderMessages(
-    channelId: string,
-    fileDate: string,
-    messages: SlackMessage[],
-    relPath: string,
-  ): string {
-    const lines = messages.flatMap((message) =>
-      this.renderMessage(channelId, fileDate, message, relPath),
-    );
+  private renderMessages(channelId: string, fileDate: string, messages: SlackMessage[]): string {
+    const lines = messages.flatMap((message) => this.renderMessage(channelId, fileDate, message));
     return `${lines.join('\n')}\n`;
   }
 

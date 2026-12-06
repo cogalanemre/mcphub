@@ -204,10 +204,6 @@ export class RawStore {
     return true;
   }
 
-  writeAsset(relPath: string, data: Buffer): void {
-    writeFileAtomic(this.absolute(relPath), data);
-  }
-
   saveManifest(): void {
     writeFileAtomic(
       path.join(this.root, MANIFEST_FILE),
