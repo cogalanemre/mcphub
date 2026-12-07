@@ -658,6 +658,21 @@ describe('Real Client Transport Integration Tests', () => {
         ).toBe(true);
         expect(call).toHaveBeenCalledTimes(callsBeforeDenied);
         expect(Object.keys(transports).every((id) => sessionIdsBefore.has(id))).toBe(true);
+
+        const release = (route: string, token = 'test-auth-token-123') =>
+          fetch(`${baseURL}${route}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token}`, 'X-MCPHub-State-Id': handle },
+          });
+        clear.mockClear();
+        expect((await release('/mcp', 'state-bob-token')).status).toBe(404);
+        expect(clear).not.toHaveBeenCalled();
+        expect((await release('/mcp')).status).toBe(204);
+        expect(clear).toHaveBeenCalledWith(call.mock.calls[0][4]);
+        expect((await release('/mcp')).status).toBe(404);
+        expect(
+          (await a.callTool({ name: 'test-server-1-stateful', arguments: {} })).isError,
+        ).not.toBe(true);
       } finally {
         await Promise.all(clients.map((client) => client.close()));
         Object.assign(info, original);

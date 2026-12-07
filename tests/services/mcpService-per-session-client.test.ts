@@ -475,6 +475,38 @@ describe('mcpService per-session client isolation (perSessionClient)', () => {
     jest.useRealTimers();
   });
 
+  it('keeps persistent modern state past the idle timeout until it is released', async () => {
+    jest.useFakeTimers();
+    mcpService.setServerInfosForTest([makeServerInfo({ perSessionClient: true })]);
+    await RequestContextService.getInstance().runWithCustomRequestContext(
+      {
+        headers: { 'x-mcphub-state-id': stateHandle, 'x-mcphub-state-persist': 'true' },
+        stateless: true,
+        clientStateScope: 'credential-A',
+      },
+      () => callTool(''),
+    );
+    const client = mockCreatedClients[0];
+    jest.advanceTimersByTime(2 * 60 * 60 * 1000);
+    expect(client.close).not.toHaveBeenCalled();
+    await modernCall();
+    expect(mockCreatedClients).toHaveLength(1);
+
+    expect(mcpService.releaseClientState('credential-B', stateHandle)).toBe(false);
+    expect(mcpService.releaseClientState('credential-A', 'invalid')).toBe(false);
+    expect(client.close).not.toHaveBeenCalled();
+    expect(mcpService.releaseClientState('credential-A', stateHandle.toUpperCase())).toBe(true);
+    expect(client.close).toHaveBeenCalledTimes(1);
+    expect(mcpService.releaseClientState('credential-A', stateHandle)).toBe(false);
+
+    await modernCall();
+    expect(mockCreatedClients).toHaveLength(2);
+    jest.advanceTimersByTime(31 * 60 * 1000);
+    expect(mockCreatedClients[1].close).toHaveBeenCalledTimes(1);
+    mcpService.cleanupAllServers();
+    jest.useRealTimers();
+  });
+
   it('uses isolated modern cookie jars and clears them on expiry and shutdown', async () => {
     jest.useFakeTimers();
     const info = makeServerInfo({ type: 'openapi', openapi: { cookieSession: true } });

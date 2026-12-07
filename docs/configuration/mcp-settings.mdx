@@ -333,6 +333,23 @@ an active call; running calls pin their state until completion. Expiry and shutd
 close isolated upstream clients and clear cookie jars. The process admits at most
 1,000 modern state scopes; excess scopes receive a tool error until capacity is
 available. Restart, expiry, bearer rotation or a route change starts fresh state.
+
+A client that manages the lifetime of its own workflow can send
+`X-MCPHub-State-Persist: true` together with `X-MCPHub-State-Id`. That state no
+longer expires when idle and stays until the client releases it, MCPHub restarts
+or it is removed on shutdown. Release it with a `DELETE` request to the same route,
+using the same bearer credential and state ID and no `Mcp-Session-Id`:
+
+```http
+DELETE /mcp/<group>
+Authorization: Bearer <your-key>
+X-MCPHub-State-Id: 65b523af-e4d0-4d99-8e06-461a62a14967
+```
+
+MCPHub answers `204` after closing the isolated upstream clients and clearing the
+cookie jars, or `404` when no state exists for that credential, user, route and ID.
+Persistent state still counts toward the 1,000 state limit, so only send the
+header from clients that release their state.
 Use sticky routing when running multiple replicas. Legacy `2025-11-25` clients
 continue using their existing downstream session lifecycle.
 

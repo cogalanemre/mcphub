@@ -1108,8 +1108,18 @@ const CLIENT_STATE_IDLE_MS = 30 * 60 * 1000;
 const MAX_CLIENT_STATES = 1000;
 const clientStates = new Map<
   string,
-  { active: number; lastUsed: number; cookieClients: Set<NonNullable<ServerInfo['openApiClient']>> }
+  {
+    active: number;
+    lastUsed: number;
+    persistent: boolean;
+    cookieClients: Set<NonNullable<ServerInfo['openApiClient']>>;
+  }
 >();
+const STATE_HANDLE_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const isIdleClientState = (state: { active: number; lastUsed: number; persistent: boolean }) =>
+  !state.persistent && state.active === 0 && Date.now() - state.lastUsed >= CLIENT_STATE_IDLE_MS;
 let clientStateSweep: ReturnType<typeof setInterval> | undefined;
 
 const removeClientState = (id: string): void => {
@@ -1135,10 +1145,7 @@ const acquireClientState = (
 
   let handle: string;
   if (explicitHandle !== undefined) {
-    if (
-      typeof explicitHandle !== 'string' ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(explicitHandle)
-    ) {
+    if (typeof explicitHandle !== 'string' || !STATE_HANDLE_PATTERN.test(explicitHandle)) {
       throw new Error('X-MCPHub-State-Id must be a UUID v4');
     }
     handle = explicitHandle.toLowerCase();
@@ -1152,7 +1159,7 @@ const acquireClientState = (
 
   const id = `client-state:${scope}:${handle}`;
   let state = clientStates.get(id);
-  if (state && state.active === 0 && Date.now() - state.lastUsed >= CLIENT_STATE_IDLE_MS) {
+  if (state && isIdleClientState(state)) {
     removeClientState(id);
     state = undefined;
   }
@@ -1160,18 +1167,24 @@ const acquireClientState = (
     if (clientStates.size >= MAX_CLIENT_STATES) {
       throw new Error('Client state capacity reached; retry after idle state expires');
     }
-    state = { active: 0, lastUsed: Date.now(), cookieClients: new Set() };
+    state = { active: 0, lastUsed: Date.now(), persistent: false, cookieClients: new Set() };
     clientStates.set(id, state);
   }
   if (!clientStateSweep) {
     clientStateSweep = setInterval(() => {
       for (const [key, entry] of clientStates) {
-        if (entry.active === 0 && Date.now() - entry.lastUsed >= CLIENT_STATE_IDLE_MS) {
+        if (isIdleClientState(entry)) {
           removeClientState(key);
         }
       }
     }, 60 * 1000);
     clientStateSweep.unref();
+  }
+  if (
+    explicitHandle !== undefined &&
+    contextService.getHeader('x-mcphub-state-persist') === 'true'
+  ) {
+    state.persistent = true;
   }
   if (serverInfo.openApiClient) state.cookieClients.add(serverInfo.openApiClient);
   state.active++;
@@ -1183,6 +1196,14 @@ const acquireClientState = (
       entry.lastUsed = Date.now();
     },
   };
+};
+
+export const releaseClientState = (scope: string, handle: string): boolean => {
+  if (!scope || !STATE_HANDLE_PATTERN.test(handle)) return false;
+  const id = `client-state:${scope}:${handle.toLowerCase()}`;
+  if (!clientStates.has(id)) return false;
+  removeClientState(id);
+  return true;
 };
 
 export const connectClientWithDiagnostics = async (

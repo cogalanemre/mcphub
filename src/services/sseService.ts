@@ -13,7 +13,7 @@ import {
   isInitializeRequest,
   isLegacyRequest,
 } from '@modelcontextprotocol/server';
-import { deleteMcpServer, getMcpServer } from './mcpService.js';
+import { deleteMcpServer, getMcpServer, releaseClientState } from './mcpService.js';
 import { mcpEventBus } from './mcpEventBus.js';
 import config from '../config/index.js';
 import {
@@ -980,6 +980,23 @@ async function createNewSession(
   return transport;
 }
 
+const getClientStateScope = (
+  req: Request,
+  bearerAuthResult: Extract<BearerAuthResult, { valid: true }>,
+  systemConfig: Awaited<ReturnType<ReturnType<typeof getSystemConfigDao>['get']>>,
+  username: string | undefined,
+  group: string | undefined,
+): string | undefined => {
+  const token =
+    bearerAuthResult.keyName === FORWARD_AUTH_METHOD_LABEL
+      ? getForwardAuthTokenFromHeaders(req.headers, systemConfig)
+      : getBearerTokenFromHeaders(req.headers, systemConfig);
+  if (!token || !(systemConfig?.routing?.enableBearerAuth ?? true)) return undefined;
+  return createHash('sha256')
+    .update(JSON.stringify([token, username || '', group || '']))
+    .digest('hex');
+};
+
 export const handleMcpPostRequest = async (req: Request, res: Response): Promise<void> => {
   // User context is now set by sseUserContextMiddleware
   const userContextService = UserContextService.getInstance();
@@ -1048,15 +1065,8 @@ export const handleMcpPostRequest = async (req: Request, res: Response): Promise
       context.clientCapabilities = requestMeta?.['io.modelcontextprotocol/clientCapabilities'];
       // Bind application state to the authenticated credential, user and route.
       // Never treat caller-provided correlation metadata as identity.
-      const token =
-        bearerAuthResult.keyName === FORWARD_AUTH_METHOD_LABEL
-          ? getForwardAuthTokenFromHeaders(req.headers, systemConfig)
-          : getBearerTokenFromHeaders(req.headers, systemConfig);
-      if (token && (systemConfig?.routing?.enableBearerAuth ?? true)) {
-        context.clientStateScope = createHash('sha256')
-          .update(JSON.stringify([token, username || '', group || '']))
-          .digest('hex');
-      }
+      const scope = getClientStateScope(req, bearerAuthResult, systemConfig, username, group);
+      if (scope) context.clientStateScope = scope;
 
       await getModernMcpNodeHandler()(req, res, req.body);
     });
@@ -1226,6 +1236,23 @@ export const handleMcpOtherRequest = async (req: Request, res: Response) => {
   logger.log(`Handling MCP other request${username ? ` for user: ${username}` : ''}`);
 
   const sessionId = req.headers['mcp-session-id'] as string | undefined;
+  const stateHandle = req.headers['x-mcphub-state-id'];
+  if (!sessionId && req.method === 'DELETE' && typeof stateHandle === 'string') {
+    const systemConfig = await getSystemConfigDao().get();
+    const scope = getClientStateScope(
+      req,
+      bearerAuthResult,
+      systemConfig,
+      username,
+      req.params.group,
+    );
+    if (!scope) {
+      res.status(401).send('Client state release requires bearer authentication');
+      return;
+    }
+    res.status(releaseClientState(scope, stateHandle) ? 204 : 404).end();
+    return;
+  }
   if (!sessionId) {
     res.status(400).send('Invalid or missing session ID');
     return;
